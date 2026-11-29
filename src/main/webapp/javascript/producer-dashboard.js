@@ -76,9 +76,9 @@
     return "★".repeat(value) + "☆".repeat(5 - value);
   }
 
-  function roleNameOf(audition, roleId) {
+  function roleNameOf(audition, roleId, previousName) {
     const role = audition && audition.roles.find((item) => item.id === roleId);
-    return role ? role.name : "Rol sin especificar";
+    return role ? role.name : previousName || "Rol sin especificar";
   }
 
   function emptyState(title, text) {
@@ -231,7 +231,7 @@
           <span class="avatar" aria-hidden="true">${esc(initials(candidate.name))}</span>
           <div>
             <h3>${esc(candidate.name)}</h3>
-            <p>${esc(candidate.city)} · ${esc(candidate.age)} años · ${esc(roleNameOf(audition, candidate.roleId))}</p>
+            <p>${[candidate.city, candidate.age ? candidate.age + " años" : "", roleNameOf(audition, candidate.roleId, candidate.roleName)].filter(Boolean).map(esc).join(" · ")}</p>
             <div class="cand-tags">
               <span class="badge cand-status-${esc(candidate.status)}">${esc(Data.APPLICATION_STATUS[candidate.status] || candidate.status)}</span>
               <span class="badge">Postulado: ${esc(Data.formatDate(candidate.appliedAt))}</span>
@@ -282,10 +282,10 @@
     dialogCandidateId = id;
     dialogRating = candidate.rating || 0;
 
-    dialogSub.textContent = `${roleNameOf(audition, candidate.roleId)} · ${audition ? audition.title : ""}`;
+    dialogSub.textContent = `${roleNameOf(audition, candidate.roleId, candidate.roleName)} · ${audition ? audition.title : ""}`;
 
     const facts = [
-      ["Edad", `${candidate.age} años`],
+      ["Edad", candidate.age ? candidate.age + " años" : null],
       ["Estatura", candidate.height],
       ["Género", candidate.gender],
       ["Idiomas", candidate.languages],
@@ -296,11 +296,13 @@
 
     const skills = (candidate.skills || []).map((skill) => `<span class="badge">${esc(skill)}</span>`).join("");
 
-    const materials = (candidate.materials || []).map((material) => `
-      <span class="material-chip">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MATERIAL_ICONS[material.type] || MATERIAL_ICONS.document}</svg>
-        ${esc(material.name)}
-      </span>`).join("");
+    const materials = (candidate.materials || []).map((material) => {
+      const label = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${MATERIAL_ICONS[material.type] || MATERIAL_ICONS.document}</svg>${esc(material.name)}`;
+      if (material.url && /^https?:\/\//i.test(material.url)) {
+        return `<a class="material-chip" href="${esc(material.url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+      }
+      return `<span class="material-chip">${label}</span>`;
+    }).join("");
 
     const stars = [1, 2, 3, 4, 5].map((n) =>
       `<button class="star-button" type="button" data-star="${n}" aria-label="${n} ${n === 1 ? "estrella" : "estrellas"}" aria-pressed="false">★</button>`
@@ -356,13 +358,27 @@
     dialogCandidateId = null;
   }
 
-  function saveDialog() {
+  async function saveDialog() {
     if (!dialogCandidateId) return;
+    const candidate = Data.getCandidate(dialogCandidateId);
+    if (!candidate) return;
     const noteField = $("#dialog-note");
-    Data.setCandidateRating(dialogCandidateId, dialogRating);
-    Data.setCandidateNote(dialogCandidateId, noteField ? noteField.value : "");
-    closeDialog();
-    renderCandidates();
+    const note = noteField ? noteField.value : "";
+    const errorMessage = $("#audition-status-error");
+    dialogSave.disabled = true;
+    try {
+      await App.postApplication(candidate, { rating: dialogRating, note });
+      Data.setCandidateRating(candidate.id, dialogRating);
+      Data.setCandidateNote(candidate.id, note);
+      errorMessage.hidden = true;
+      closeDialog();
+      renderCandidates();
+    } catch (error) {
+      errorMessage.textContent = error.message;
+      errorMessage.hidden = false;
+    } finally {
+      dialogSave.disabled = false;
+    }
   }
 
   // ---------------------------------------------------------------------
@@ -416,7 +432,7 @@
     });
 
     // Cambio de estado de un candidato (con confirmación al aceptar o rechazar)
-    candidateList.addEventListener("change", (event) => {
+    candidateList.addEventListener("change", async (event) => {
       const select = event.target.closest("[data-status-for]");
       if (!select) return;
 
@@ -433,8 +449,20 @@
         }
       }
 
-      Data.setCandidateStatus(id, next);
-      renderAll();
+      const errorMessage = $("#audition-status-error");
+      select.disabled = true;
+      try {
+        await App.postApplication(candidate, { status: next });
+        Data.setCandidateStatus(id, next);
+        errorMessage.hidden = true;
+        renderAll();
+      } catch (error) {
+        select.value = candidate.status;
+        errorMessage.textContent = error.message;
+        errorMessage.hidden = false;
+      } finally {
+        select.disabled = false;
+      }
     });
 
     // Abrir el detalle del candidato
@@ -487,6 +515,11 @@
     if (actorView) actorView.hidden = true;
     producerView.hidden = false;
 
+    const server = document.querySelector("#producer-server-data");
+    if (server && JSON.parse(server.textContent).error) {
+      $("#audition-status-error").textContent = "No se pudieron cargar las convocatorias y postulaciones. Intenta de nuevo.";
+      $("#audition-status-error").hidden = false;
+    }
     renderSubscriptionNotice();
     selectedId = pickInitialAudition();
     bindEvents();

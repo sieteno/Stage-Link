@@ -61,6 +61,19 @@
     return result.id;
   }
 
+  async function postApplication(candidate, changes) {
+    const body = new URLSearchParams({
+      id: candidate.id.replace("application-", ""),
+      ...changes,
+      csrf: session.csrf
+    });
+    const response = await fetch("actualizarPostulacion.jsp", { method: "POST", body });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result?.ok) {
+      throw new Error(result?.error || "No se pudo actualizar la postulación.");
+    }
+  }
+
   function escapeHtml(value) {
     return String(value ?? "")
       .replaceAll("&", "&amp;")
@@ -193,7 +206,7 @@
 
   // API mínima para que los scripts de Productora (producer-*.js) reutilicen
   // el rol y el perfil sin duplicar las claves de almacenamiento.
-  window.StageLinkApp = { getRole, getProfile, storageKey, postAudition, escapeHtml };
+  window.StageLinkApp = { getRole, getProfile, storageKey, postAudition, postApplication, escapeHtml };
 
   const page = document.body.dataset.page;
   if (page && page !== "welcome") {

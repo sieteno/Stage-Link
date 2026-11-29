@@ -1,39 +1,8 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="stagelink.Casting" %>
 <%@ page import="stagelink.Database" %>
 <%@ page import="stagelink.Web" %>
 <%@ page import="java.sql.*"%>
-<%
-    // =========================================================================
-    // LÓGICA DE SERVIDOR (JAVA / JDBC) - DASHBOARD / GESTIÓN
-    // Aquí puedes realizar consultas dinámicas para rellenar listados, 
-    // estadísticas o verificar el rol del usuario conectado.
-    // =========================================================================
-    String errorDashboard = "";
-    
-
-    try {
-        // Cargamos el Driver JDBC de MySQL configurado en Maven
-        Connection conn = Database.open();
-
-        // Ejemplo de consulta general para verificar o precargar datos del panel
-        // (Por ejemplo, podríamos contar el total de audiciones o postulaciones)
-        String sqlCheck = "SELECT COUNT(*) AS total FROM audicion";
-        PreparedStatement stmt = conn.prepareStatement(sqlCheck);
-        ResultSet rs = stmt.executeQuery();
-        
-        int totalAudiciones = 0;
-        if (rs.next()) {
-            totalAudiciones = rs.getInt("total");
-        }
-        
-        rs.close();
-        stmt.close();
-
-    } catch (Exception e) {
-        application.log("No se pudo cargar el panel.", e);
-        errorDashboard = "No se pudieron cargar los datos del panel.";
-    }
-%>
 <!doctype html>
 <html lang="es">
 <head>
@@ -53,6 +22,14 @@
 
 <!-- Scripts: shell compartido, datos simulados y lógica de la vista de Productora (en orden) -->
 <script src="${pageContext.request.contextPath}/javascript/app.js" defer></script>
+<% if (Web.producer(session)) {
+    try (Connection producerConn = Database.open()) { %>
+<script type="application/json" id="producer-server-data"><%= Casting.JSON.toJson(Casting.producerState(producerConn, Web.userId(session))) %></script>
+<%  } catch (SQLException error) {
+        application.log("No se pudieron leer las convocatorias y postulaciones.", error); %>
+<script type="application/json" id="producer-server-data">{"auditions":[],"candidates":[],"error":true}</script>
+<%  }
+} %>
 <script src="${pageContext.request.contextPath}/javascript/producer-data.js" defer></script>
 <script src="${pageContext.request.contextPath}/javascript/producer-dashboard.js" defer></script>
 </head>
@@ -70,18 +47,10 @@
 
 			<main class="content" id="main-content">
 
-				<!-- Mensaje de error controlado si falla la conexión con la BD -->
-				<% if (!errorDashboard.isEmpty()) { %>
-				<div class="auth-message" data-type="error"
-					style="margin-bottom: 20px;">
-					<%= Web.html(errorDashboard) %>
-				</div>
-				<% } %>
-
 				<!-- ================================================================= -->
 				<!-- 1. VISTA DEL DASHBOARD PARA EL ARTISTA (ACTOR) -->
 				<!-- ================================================================= -->
-				<section id="actor-dashboard">
+				<section id="actor-dashboard" <%= Web.producer(session) ? "hidden" : "" %>>
 					<div class="page-heading">
 						<div>
 							<h1>Mis postulaciones</h1>
@@ -95,7 +64,32 @@
 					<div class="stats-grid" id="application-stats"></div>
 
 					<!-- Listado dinámico de postulaciones enviadas -->
-					<div class="application-list" id="application-list"></div>
+					<div class="application-list" id="application-list">
+<% if (!Web.producer(session)) {
+    try (Connection actorConn = Database.open()) {
+        java.util.List<Casting.Application> applications = Casting.applications(actorConn, Web.userId(session));
+        if (applications.isEmpty()) { %>
+    <div class="empty-state card"><div class="empty-state-inner">
+        <h2>Aún no tienes postulaciones</h2><p>Abre una convocatoria y elige un rol para postularte.</p>
+    </div></div>
+<%      }
+        for (Casting.Application item : applications) { %>
+    <article class="card application-card">
+        <div>
+            <h3><%= Web.html(item.title()) %></h3>
+            <p>Rol <%= Web.html(item.roleName()) %></p>
+            <p>Enviada el <%= Web.html(item.appliedAt()) %></p>
+            <span class="badge"><%= Web.html(Casting.APPLICATION_STATUS.getOrDefault(item.status(), item.status())) %></span>
+        </div>
+        <a class="button secondary small" href="audition.jsp?id=<%= item.auditionId() %>">Ver convocatoria</a>
+    </article>
+<%      }
+    } catch (SQLException error) {
+        application.log("No se pudieron leer las postulaciones del artista.", error); %>
+    <p class="auth-message" data-type="error" role="alert">No se pudieron cargar tus postulaciones. Intenta de nuevo.</p>
+<%  }
+} %>
+                        </div>
 				</section>
 
 				<!-- ================================================================= -->

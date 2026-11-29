@@ -15,9 +15,10 @@ import javax.servlet.http.HttpSession;
 @WebFilter("*.jsp")
 public class SessionFilter implements Filter {
     private static final Set<String> ACCOUNT_PAGES = Set.of(
-            "/dashboard.jsp", "/profile.jsp", "/portfolio.jsp", "/notifications.jsp", "/reset-password.jsp");
+            "/dashboard.jsp", "/profile.jsp", "/portfolio.jsp", "/notifications.jsp", "/reset-password.jsp",
+            "/procesarPostulacion.jsp");
     private static final Set<String> PRODUCER_PAGES = Set.of(
-            "/create-audition.jsp", "/edit-audition.jsp", "/subscription.jsp");
+            "/create-audition.jsp", "/edit-audition.jsp", "/subscription.jsp", "/actualizarPostulacion.jsp");
 
     @Override
     public void doFilter(ServletRequest rawRequest, ServletResponse rawResponse, FilterChain chain)

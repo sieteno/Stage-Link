@@ -72,6 +72,8 @@ public final class Database {
             }
             ensureColumn(connection, statement, "audicion", "productora_id", "INT NULL");
             ensureColumn(connection, statement, "audicion", "publicada", "BOOLEAN NOT NULL DEFAULT TRUE");
+            ensureColumn(connection, statement, "audicion", "roles_json", "TEXT NULL");
+            ensureColumn(connection, statement, "audicion", "materiales_json", "TEXT NULL");
             ensureColumn(connection, statement, "portafolio", "usuario_id", "INT NULL");
             ensureColumn(connection, statement, "notificacion", "usuario_id", "INT NULL");
             widenPasswordColumn(connection, statement);
@@ -88,7 +90,13 @@ public final class Database {
             exists = columns.next();
         }
         if (!exists) {
-            statement.executeUpdate("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
+            try {
+                statement.executeUpdate("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
+            } catch (SQLException error) {
+                if (error.getErrorCode() != 1060) {
+                    throw error;
+                }
+            }
         }
     }
 

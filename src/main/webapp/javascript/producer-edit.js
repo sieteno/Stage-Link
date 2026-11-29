@@ -264,7 +264,7 @@
       // Se conserva el id para que las postulaciones sigan asociadas al rol
       roles[editingIndex] = { ...roles[editingIndex], ...data };
     } else {
-      roles.push(data);
+      roles.push({ ...data, id: crypto.randomUUID() });
     }
 
     closeRoleDialog();
@@ -340,6 +340,8 @@
       if (original.id.startsWith("db-")) {
         const fields = new FormData(form);
         fields.set("id", original.id.slice(3));
+        fields.set("rolesJson", JSON.stringify(changes.roles));
+        fields.set("materialsJson", JSON.stringify(changes.materials));
         await App.postAudition(fields);
       }
       Data.saveAudition({ ...changes, id: original.id });

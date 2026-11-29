@@ -234,6 +234,7 @@
     }
 
     roles.push({
+      id: crypto.randomUUID(),
       name,
       profile: String(ROLE_FIELDS.profile.value || "").trim(),
       age: String(ROLE_FIELDS.age.value || "").trim(),
@@ -360,7 +361,10 @@
     const errorMessage = $("#create-error");
     errorMessage.hidden = true;
     try {
-      const id = await App.postAudition(new FormData(form));
+      const fields = new FormData(form);
+      fields.set("rolesJson", JSON.stringify(roles));
+      fields.set("materialsJson", JSON.stringify(selectedMaterials()));
+      const id = await App.postAudition(fields);
       Data.saveAudition({ ...audition, id: "db-" + id });
       window.location.href = "dashboard.jsp?audition=db-" + id;
     } catch (error) {

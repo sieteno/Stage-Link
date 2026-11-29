@@ -1,4 +1,5 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="stagelink.Casting,stagelink.Database,java.sql.*" %>
 <%@ page import="stagelink.Web" %>
 <!doctype html>
 <html lang="es">
@@ -19,6 +20,14 @@
 
 <!-- Scripts: shell compartido, datos simulados y lógica de edición (se ejecutan en orden) -->
 <script src="${pageContext.request.contextPath}/javascript/app.js" defer></script>
+<% if (Web.producer(session)) {
+    try (Connection producerConn = Database.open()) { %>
+<script type="application/json" id="producer-server-data"><%= Casting.JSON.toJson(Casting.producerState(producerConn, Web.userId(session))) %></script>
+<%  } catch (SQLException error) {
+        application.log("No se pudieron leer las convocatorias y postulaciones.", error); %>
+<script type="application/json" id="producer-server-data">{"auditions":[],"candidates":[],"error":true}</script>
+<%  }
+} %>
 <script src="${pageContext.request.contextPath}/javascript/producer-data.js" defer></script>
 <script src="${pageContext.request.contextPath}/javascript/producer-edit.js" defer></script>
 </head>

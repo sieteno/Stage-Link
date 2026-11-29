@@ -23,7 +23,25 @@ CREATE TABLE IF NOT EXISTS audicion (
     fecha_limite DATE,
     fecha_audicion DATE,
     hora TIME,
-    publicada BOOLEAN NOT NULL DEFAULT TRUE
+    publicada BOOLEAN NOT NULL DEFAULT TRUE,
+    roles_json TEXT,
+    materiales_json TEXT
+) DEFAULT CHARACTER SET utf8mb4;
+
+CREATE TABLE IF NOT EXISTS postulacion (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    audicion_id INT NOT NULL,
+    actor_id INT NOT NULL,
+    rol_id VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    nombre_rol VARCHAR(160) NOT NULL,
+    nota TEXT,
+    materiales_json TEXT,
+    estado VARCHAR(20) NOT NULL DEFAULT 'pending',
+    calificacion INT NOT NULL DEFAULT 0,
+    nota_privada VARCHAR(500) NOT NULL DEFAULT '',
+    fecha TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY postulacion_unica (audicion_id, actor_id, rol_id),
+    INDEX postulacion_actor (actor_id)
 ) DEFAULT CHARACTER SET utf8mb4;
 
 CREATE TABLE IF NOT EXISTS portafolio (

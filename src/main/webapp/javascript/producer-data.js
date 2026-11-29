@@ -11,6 +11,19 @@
     company: "stagelink.producer.company"
   };
 
+  const serverElement = document.querySelector("#producer-server-data");
+  const serverData = serverElement ? JSON.parse(serverElement.textContent) : null;
+  if (serverData) {
+    const cached = read(KEYS.auditions, []);
+    serverData.auditions.forEach((item) => {
+      const previous = cached.find((entry) => entry.id === item.id);
+      if (!item.rolesStored && previous?.roles?.length) {
+        item.roles = previous.roles;
+        item.materials = previous.materials || [];
+      }
+    });
+  }
+
   // ---------------------------------------------------------------------
   // Catálogos y etiquetas
   // ---------------------------------------------------------------------
@@ -84,6 +97,8 @@
   }
 
   function write(key, value) {
+    if (serverData && key === KEYS.auditions) serverData.auditions = value;
+    if (serverData && key === KEYS.candidates) serverData.candidates = value;
     try {
       localStorage.setItem(window.StageLinkApp.storageKey(key), JSON.stringify(value));
       return true;
@@ -288,6 +303,7 @@
   // Convocatorias
   // ---------------------------------------------------------------------
   function readAuditions() {
+    if (serverData) return serverData.auditions;
     const stored = read(KEYS.auditions, null);
     if (Array.isArray(stored)) return stored;
     const seeded = seedAuditions();
@@ -348,6 +364,7 @@
   // Candidatos / postulaciones recibidas
   // ---------------------------------------------------------------------
   function readCandidates() {
+    if (serverData) return serverData.candidates;
     const stored = read(KEYS.candidates, null);
     if (Array.isArray(stored)) return stored;
     const seeded = seedCandidates();

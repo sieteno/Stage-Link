@@ -1,5 +1,5 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ page import="stagelink.Database" %>
+<%@ page import="stagelink.Database,stagelink.Casting" %>
 <%@ page import="stagelink.Web" %>
 <%@ page import="java.sql.*"%>
 <%
@@ -31,6 +31,11 @@
                     }
                 }
             } else {
+                String rolesJson = Casting.normalizeRoles(request.getParameter("rolesJson"));
+                String materialsJson = Casting.normalizeMaterials(request.getParameter("materialsJson"));
+                if (materialsJson == null && request.getParameterValues("materials") != null) {
+                    materialsJson = Casting.normalizeMaterials(Casting.JSON.toJson(request.getParameterValues("materials")));
+                }
                 String title = Web.field(request, "title");
                 String type = Web.field(request, "type");
                 String description = Web.field(request, "description");
@@ -45,11 +50,12 @@
                     throw new IllegalArgumentException();
                 }
                 String insert = "INSERT INTO audicion (titulo, tipo, descripcion, tipo_compensacion, detalle_pago, "
-                        + "requisitos, lugar, distrito, fecha_limite, fecha_audicion, hora, productora_id)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                        + "requisitos, lugar, distrito, fecha_limite, fecha_audicion, hora, roles_json, materiales_json, productora_id)"
+                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                 String update = "UPDATE audicion SET titulo = ?, tipo = ?, descripcion = ?, tipo_compensacion = ?, "
                         + "detalle_pago = ?, requisitos = ?, lugar = ?, distrito = ?, fecha_limite = ?, fecha_audicion = ?, "
-                        + "hora = ? WHERE productora_id = ? AND id = ?";
+                        + "hora = ?, roles_json = COALESCE(?, roles_json), materiales_json = COALESCE(?, materiales_json) "
+                        + "WHERE productora_id = ? AND id = ?";
                 try (PreparedStatement stmt = conn.prepareStatement(id == 0 ? insert : update, Statement.RETURN_GENERATED_KEYS)) {
                     stmt.setString(1, title);
                     stmt.setString(2, type);
@@ -62,9 +68,11 @@
                     stmt.setDate(9, java.sql.Date.valueOf(deadline));
                     stmt.setDate(10, java.sql.Date.valueOf(auditionDate));
                     stmt.setTime(11, java.sql.Time.valueOf(time));
-                    stmt.setInt(12, userId);
+                    stmt.setString(12, rolesJson);
+                    stmt.setString(13, materialsJson);
+                    stmt.setInt(14, userId);
                     if (id > 0) {
-                        stmt.setInt(13, id);
+                        stmt.setInt(15, id);
                     }
                     if (stmt.executeUpdate() == 0) {
                         response.sendError(404);

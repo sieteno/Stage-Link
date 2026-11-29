@@ -1,140 +1,199 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ page import="stagelink.Database" %>
-<%@ page import="stagelink.Web" %>
-<%@ page import="java.sql.*"%>
+<%@ page import="stagelink.Casting,stagelink.Database,stagelink.Web,java.sql.*,java.util.*" %>
 <%
-    // =========================================================================
-    // 1. CAPTURA DE PARÁMETROS Y CONEXIÓN A LA BASE DE DATOS
-    // Obtenemos el ID de la audición pasado por la URL (ej: audition.jsp?id=1)
-    // para consultar la información específica en la base de datos de MySQL.
-    // =========================================================================
-    String idAudicion = request.getParameter("id");
-    String tituloAudicion = "";
-    String descripcionAudicion = "";
-
-    // Verificamos que se haya recibido un ID válido en la petición HTTP
-    if (idAudicion != null && !idAudicion.isEmpty()) {
-
-        try {
-            // Cargamos explícitamente el Driver JDBC de MySQL configurado en Maven
-            
-            // Establecemos la conexión con la base de datos 'stagelink'
-            Connection conn = Database.open();
-            
-            // Preparamos la sentencia SQL segura utilizando parámetros (?) para evitar inyecciones SQL
-            String sql = "SELECT * FROM audicion WHERE id = ? AND publicada = TRUE";
-            PreparedStatement stmt = conn.prepareStatement(sql);
-            stmt.setString(1, idAudicion);
-            
-            // Ejecutamos la consulta y almacenamos el resultado
-            ResultSet rs = stmt.executeQuery();
-
-            // Si el registro existe en la base de datos, extraemos sus valores
-            if (rs.next()) {
-                tituloAudicion = rs.getString("titulo");
-                descripcionAudicion = rs.getString("descripcion");
+    Casting.Audition audition = null;
+    List<Casting.Material> portfolio = List.of();
+    Set<String> applied = Set.of();
+    String loadError = "";
+    int userId = Web.userId(session);
+    boolean actor = userId > 0 && !Web.producer(session);
+    try {
+        int id = Integer.parseInt(Web.field(request, "id"));
+        try (Connection conn = Database.open()) {
+            audition = Casting.find(conn, id);
+            if (audition != null && actor) {
+                portfolio = Casting.portfolio(conn, userId);
+                applied = Casting.appliedRoles(conn, id, userId);
             }
-            
-            // Cerramos la conexión para liberar recursos del servidor Tomcat
-        } catch (Exception e) {
-            // En caso de fallo técnico, mostramos un mensaje de error controlado en las variables
-            tituloAudicion = "Error al cargar la audición";
-            application.log("No se pudo cargar la audición.", e);
+        }
+        if (audition == null) {
+            response.setStatus(404);
+            loadError = "No encontramos esta convocatoria.";
+        }
+    } catch (NumberFormatException error) {
+        response.setStatus(404);
+        loadError = "No encontramos esta convocatoria.";
+    } catch (SQLException error) {
+        application.log("No se pudo cargar la convocatoria.", error);
+        response.setStatus(503);
+        loadError = "No se pudo cargar la convocatoria. Intenta de nuevo.";
+    }
+    String message = (String) session.getAttribute("applicationMessage");
+    String messageType = (String) session.getAttribute("applicationMessageType");
+    session.removeAttribute("applicationMessage");
+    session.removeAttribute("applicationMessageType");
+    boolean accepting = audition != null && audition.accepting();
+    boolean canApply = accepting && actor;
+    boolean hasAvailableRole = false;
+    if (audition != null) {
+        for (Casting.Role role : audition.roles()) {
+            if (!applied.contains(role.id())) hasAvailableRole = true;
         }
     }
 %>
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description"
-	content="Consulta los detalles y roles de una convocatoria en StageLink Auditions.">
-<title>Detalle de audición · StageLink</title>
-
-<!-- Icono de la aplicación codificado en SVG -->
-<link rel="icon" type="image/svg+xml"
-	href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a0a0a'/%3E%3Cpath d='M18 18h30v8H27v7h17v8H27v10h-9z' fill='white'/%3E%3C/svg%3E">
-
-<!-- Hoja de estilos general de la interfaz (Corregido con ContextPath) -->
-<link rel="stylesheet" href="${pageContext.request.contextPath}/css/styles.css">
-
-<!-- Script local de la interfaz (Corregido con ContextPath) -->
-<script src="${pageContext.request.contextPath}/javascript/app.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Consulta la convocatoria, elige un rol y envía tu postulación en StageLink.">
+  <title>Detalle de convocatoria · StageLink</title>
+  <link rel="stylesheet" href="${pageContext.request.contextPath}/css/styles.css">
+  <script src="${pageContext.request.contextPath}/javascript/app.js" defer></script>
+  <script src="${pageContext.request.contextPath}/javascript/audition.js" defer></script>
 </head>
 <body data-page="audition" <%= Web.shellAttributes(session) %>>
-	<!-- Enlace de accesibilidad para saltar directamente al contenido principal -->
-	<a class="skip-link" href="#main-content">Saltar al contenido</a>
-
-	<div class="app-frame">
-		<!-- Barra lateral de navegación compartida -->
-		<aside class="sidebar" id="sidebar"></aside>
-
-		<div class="main-column">
-			<!-- Barra superior de navegación -->
-			<header class="topbar" id="topbar"></header>
-
-			<!-- Contenido principal de la vista -->
-			<main class="content" id="main-content">
-				<div id="audition-detail">
-					<!-- 
-              Impresión dinámica de los datos obtenidos de MySQL 
-              utilizando expresiones JSP
-            -->
-					<h1><%= Web.html(tituloAudicion.isEmpty() ? "Detalle de la Convocatoria" : tituloAudicion) %></h1>
-					<p><%= Web.html(descripcionAudicion) %></p>
-				</div>
-			</main>
-
-			<!-- Barra de navegación inferior para dispositivos móviles -->
-			<nav class="mobile-nav" id="mobile-nav"></nav>
-		</div>
-	</div>
-
-	<!-- Diálogo flotante para enviar la postulación a la audición -->
-	<dialog class="dialog" id="application-dialog"
-		aria-labelledby="application-heading"> <!-- El formulario envía los datos mediante el método POST a un archivo JSP encargado de procesar la inserción -->
-	<form id="application-form" action="procesarPostulacion.jsp"
-		method="POST">
-		<header class="dialog-header">
-			<div>
-				<h2 id="application-heading">Enviar postulación</h2>
-				<p id="application-title"></p>
-			</div>
-			<button class="dialog-close" type="button" data-close-dialog
-				aria-label="Cerrar">
-				<svg class="icon-inline" viewBox="0 0 24 24" fill="none"
-					stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path d="m6 6 12 12M18 6 6 18"></path>
-          </svg>
-			</button>
-		</header>
-
-		<div class="dialog-body">
-			<!-- Contenedor para mensajes de estado o elegibilidad -->
-			<div class="auth-message" id="eligibility-message" role="status"
-				aria-live="polite" hidden></div>
-
-			<fieldset class="fieldset">
-				<legend>Materiales del portafolio</legend>
-				<p class="form-note">Elige qué elementos deseas compartir con la
-					productora.</p>
-				<div class="check-grid" id="application-materials"
-					style="margin-top: 12px"></div>
-			</fieldset>
-
-			<label class="field" style="margin-top: 18px"> <span
-				class="field-label">Nota para la productora (opcional)</span> <textarea
-					class="textarea" name="note"
-					placeholder="Disponibilidad, enlaces o información relevante"></textarea>
-			</label>
-		</div>
-
-		<footer class="dialog-actions">
-			<button class="button secondary" type="button" data-close-dialog>Cancelar</button>
-			<button class="button" type="submit">Confirmar y enviar</button>
-		</footer>
-	</form>
-	</dialog>
+  <a class="skip-link" href="#main-content">Saltar al contenido</a>
+  <div class="app-frame">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-column">
+      <header class="topbar" id="topbar"></header>
+      <main class="content" id="main-content">
+<% if (!loadError.isEmpty()) { %>
+        <section class="card panel empty-state">
+          <h1><%= Web.html(loadError) %></h1>
+          <a class="button secondary" href="feed.jsp">Volver a audiciones</a>
+        </section>
+<% } else { %>
+        <div class="page-heading">
+          <div>
+            <div class="badge-row">
+              <span class="badge"><%= Web.html(audition.type()) %></span>
+              <span class="badge"><%= accepting ? "Postulaciones abiertas" : "Postulaciones cerradas" %></span>
+            </div>
+            <h1><%= Web.html(audition.title()) %></h1>
+<% if (audition.company() != null) { %>
+            <p><%= Web.html(audition.company()) %></p>
+<% } %>
+          </div>
+          <a class="button secondary" href="feed.jsp">Volver a audiciones</a>
+        </div>
+<% if (message != null) { %>
+        <p class="auth-message" role="status" data-type="<%= Web.html(messageType) %>"><%= Web.html(message) %></p>
+<% } %>
+        <div class="detail-layout" id="audition-detail">
+          <section class="card panel detail-copy">
+            <div class="detail-section">
+              <h2>Sobre la convocatoria</h2>
+              <p style="white-space: pre-line"><%= Web.html(audition.description()) %></p>
+            </div>
+            <div class="detail-section">
+              <h2>Requisitos generales</h2>
+              <p style="white-space: pre-line"><%= Web.html(audition.requirements() == null || audition.requirements().isBlank()
+                    ? "Sin requisitos adicionales." : audition.requirements()) %></p>
+            </div>
+            <div class="detail-section">
+              <h2>Material solicitado</h2>
+<% if (audition.materials().isEmpty()) { %>
+              <p>La productora no ha especificado materiales.</p>
+<% } else { %>
+              <ul class="detail-list">
+<% for (String material : audition.materials()) { %>
+                <li><%= Web.html(material) %></li>
+<% } %>
+              </ul>
+<% } %>
+            </div>
+            <div class="detail-section">
+              <h2>Roles disponibles</h2>
+<% if (audition.roles().isEmpty()) { %>
+              <p>La productora todavía no ha publicado los roles de esta convocatoria.</p>
+<% } %>
+              <div class="roles-grid">
+<% for (Casting.Role role : audition.roles()) { %>
+                <article class="card panel">
+                  <h3><%= Web.html(role.name()) %></h3>
+                  <div class="badge-row">
+<% for (String fact : new String[] {role.profile(), role.age(), role.gender()}) {
+    if (fact != null && !fact.isBlank()) { %>
+                    <span class="badge"><%= Web.html(fact) %></span>
+<%  }
+} %>
+                  </div>
+<% if (role.description() != null && !role.description().isBlank()) { %>
+                  <p style="margin-top:12px; white-space:pre-line"><%= Web.html(role.description()) %></p>
+<% } if (role.requirement() != null && !role.requirement().isBlank()) { %>
+                  <p style="margin-top:12px; white-space:pre-line"><strong>Requisitos del rol</strong><br><%= Web.html(role.requirement()) %></p>
+<% } if (actor && applied.contains(role.id())) { %>
+                  <span class="badge success" style="margin-top:12px">Ya te postulaste a este rol</span>
+<% } else if (canApply) { %>
+                  <button class="button" type="button" data-apply-role="<%= Web.html(role.id()) %>" style="margin-top:12px">Postularme a este rol</button>
+<% } else if (accepting && userId == 0) { %>
+                  <a class="button" href="auth.jsp" style="margin-top:12px">Iniciar sesión para postularme</a>
+<% } %>
+                </article>
+<% } %>
+              </div>
+            </div>
+          </section>
+          <aside class="card panel sticky-card detail-copy">
+            <div class="detail-section"><h2>Lugar</h2><p><%= Web.html(audition.location()) %></p><p><%= Web.html(audition.district()) %></p></div>
+            <div class="detail-section"><h2>Fecha límite para postularte</h2><p><%= Web.html(audition.deadline()) %></p></div>
+            <div class="detail-section"><h2>Fecha y hora de audición</h2><p><%= Web.html(audition.date()) %> · <%= Web.html(audition.time()) %></p></div>
+            <div class="detail-section"><h2>Compensación</h2><p><%= Web.html(audition.compensation()) %></p></div>
+<% if (!accepting) { %>
+            <p class="auth-message" data-type="info">Esta convocatoria ya no recibe postulaciones.</p>
+<% } if (userId > 0 && userId == audition.producerId()) { %>
+            <a class="button secondary" href="edit-audition.jsp?id=db-<%= audition.id() %>">Editar convocatoria</a>
+<% } %>
+          </aside>
+        </div>
+<% } %>
+      </main>
+      <nav class="mobile-nav" id="mobile-nav"></nav>
+    </div>
+  </div>
+<% if (canApply && hasAvailableRole) { %>
+  <dialog class="dialog" id="application-dialog" aria-labelledby="application-heading">
+    <form id="application-form" action="procesarPostulacion.jsp" method="POST">
+      <%= Web.csrfInput(session) %>
+      <input type="hidden" name="auditionId" value="<%= audition.id() %>">
+      <header class="dialog-header">
+        <div><h2 id="application-heading">Enviar postulación</h2><p><%= Web.html(audition.title()) %></p></div>
+        <button class="dialog-close" type="button" data-close-dialog aria-label="Cerrar">×</button>
+      </header>
+      <div class="dialog-body">
+        <label class="field"><span class="field-label">Rol al que te postulas</span>
+          <select class="select" name="roleId" required>
+<% for (Casting.Role role : audition.roles()) {
+    if (!applied.contains(role.id())) { %>
+            <option value="<%= Web.html(role.id()) %>"><%= Web.html(role.name()) %></option>
+<%  }
+} %>
+          </select>
+        </label>
+        <fieldset class="fieldset" style="margin-top:18px">
+          <legend>Materiales de tu portafolio</legend>
+<% if (portfolio.isEmpty()) { %>
+          <p class="form-note">Puedes <a href="portfolio.jsp">agregar enlaces a tu portafolio</a> antes de enviar la postulación.</p>
+<% } else { %>
+          <div class="check-grid">
+<% for (Casting.Material material : portfolio) { %>
+            <label class="check-option"><input type="checkbox" name="materialId" value="<%= Web.html(material.id()) %>"><%= Web.html(material.name()) %></label>
+<% } %>
+          </div>
+<% } %>
+        </fieldset>
+        <label class="field" style="margin-top:18px"><span class="field-label">Nota para la productora (opcional)</span>
+          <textarea class="textarea" name="note" maxlength="4000" placeholder="Disponibilidad e información relevante"></textarea>
+        </label>
+      </div>
+      <footer class="dialog-actions">
+        <button class="button secondary" type="button" data-close-dialog>Cancelar</button>
+        <button class="button" type="submit">Confirmar y enviar</button>
+      </footer>
+    </form>
+  </dialog>
+<% } %>
 </body>
 </html>
