@@ -22,6 +22,7 @@
     message.textContent = text;
     message.dataset.type = type;
     message.hidden = false;
+    message.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   function avatarContent(node, name, avatar) {
@@ -136,6 +137,7 @@
       if (!response.ok || !result.ok) throw new Error(result.message || "No se pudo guardar el perfil.");
       const name = form.elements.displayName.value.trim();
       document.body.dataset.sessionName = name;
+      document.body.dataset.sessionAvatar = form.elements.avatar.value ? "avatar" : "";
       const sidebarName = document.querySelector(".side-profile strong");
       if (sidebarName) sidebarName.textContent = name;
       const sidebarAvatar = document.querySelector(".side-profile .avatar");

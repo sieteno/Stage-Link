@@ -6,11 +6,13 @@
     Set<String> applied = Set.of();
     String loadError = "";
     int userId = Web.userId(session);
+    boolean isSaved = false;
     boolean actor = userId > 0 && !Web.producer(session);
     try {
         int id = Integer.parseInt(Web.field(request, "id"));
         try (Connection conn = Database.open()) {
             audition = Casting.find(conn, id);
+            if (userId > 0) isSaved = stagelink.Catalog.saved(conn,userId).contains(id);
             if (audition != null && actor) {
                 portfolio = Casting.portfolio(conn, userId);
                 applied = Casting.appliedRoles(conn, id, userId);
@@ -76,7 +78,10 @@
             <p><%= Web.html(audition.company()) %></p>
 <% } %>
           </div>
-          <a class="button secondary" href="feed.jsp">Volver a audiciones</a>
+          <div class="heading-actions"><a class="button secondary" href="feed.jsp">Volver a audiciones</a>
+          <% if (userId > 0) { %><form action="saved-audition.jsp" method="POST">
+          <%= Web.csrfInput(session) %><input type="hidden" name="id" value="<%= audition.id() %>"><input type="hidden" name="action" value="<%= isSaved ? "remove" : "save" %>"><input type="hidden" name="returnTo" value="audition.jsp?id=<%= audition.id() %>">
+          <button class="button secondary" type="submit" aria-pressed="<%= isSaved %>"><%= isSaved ? "Quitar de guardadas" : "Guardar convocatoria" %></button></form><% } %></div>
         </div>
 <% if (message != null) { %>
         <p class="auth-message" role="status" data-type="<%= Web.html(messageType) %>"><%= Web.html(message) %></p>
@@ -175,7 +180,7 @@
         <fieldset class="fieldset" style="margin-top:18px">
           <legend>Materiales de tu portafolio</legend>
 <% if (portfolio.isEmpty()) { %>
-          <p class="form-note">Puedes <a href="portfolio.jsp">agregar enlaces a tu portafolio</a> antes de enviar la postulación.</p>
+          <p class="form-note">Puedes <a href="portfolio.jsp">agregar archivos o enlaces a tu portafolio</a> antes de enviar la postulación.</p>
 <% } else { %>
           <div class="check-grid">
 <% for (Casting.Material material : portfolio) { %>

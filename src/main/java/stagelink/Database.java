@@ -77,6 +77,14 @@ public final class Database {
             ensureColumn(connection, statement, "portafolio", "usuario_id", "INT NULL");
             ensureColumn(connection, statement, "notificacion", "usuario_id", "INT NULL");
             ensureColumn(connection, statement, "usuario", "perfil_actor_json", "MEDIUMTEXT NULL");
+            ensureColumn(connection, statement, "usuario", "perfil_productora_json", "MEDIUMTEXT NULL");
+            ensureColumn(connection, statement, "usuario", "suscripcion_json", "TEXT NULL");
+            ensureColumn(connection, statement, "portafolio", "archivo", "MEDIUMBLOB NULL");
+            ensureColumn(connection, statement, "portafolio", "nombre_archivo", "VARCHAR(200) NULL");
+            ensureColumn(connection, statement, "portafolio", "mime_archivo", "VARCHAR(120) NULL");
+            ensureColumn(connection, statement, "portafolio", "tamano_archivo", "INT NOT NULL DEFAULT 0");
+            ensureColumn(connection, statement, "portafolio", "eliminado", "BOOLEAN NOT NULL DEFAULT FALSE");
+            ensureColumn(connection, statement, "notificacion", "enlace", "VARCHAR(255) NULL");
             widenPasswordColumn(connection, statement);
             initialized = true;
         } catch (IOException error) {

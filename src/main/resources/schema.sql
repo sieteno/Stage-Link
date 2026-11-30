@@ -7,7 +7,9 @@ CREATE TABLE IF NOT EXISTS usuario (
     ciudad VARCHAR(120),
     biografia TEXT,
     telefono VARCHAR(40),
-    perfil_actor_json MEDIUMTEXT
+    perfil_actor_json MEDIUMTEXT,
+    perfil_productora_json MEDIUMTEXT,
+    suscripcion_json TEXT
 ) DEFAULT CHARACTER SET utf8mb4;
 
 CREATE TABLE IF NOT EXISTS audicion (
@@ -51,7 +53,12 @@ CREATE TABLE IF NOT EXISTS portafolio (
     tipo_material VARCHAR(50) NOT NULL,
     nombre VARCHAR(200) NOT NULL,
     etiquetas VARCHAR(255),
-    enlace_externo VARCHAR(2048)
+    enlace_externo VARCHAR(2048),
+    archivo MEDIUMBLOB,
+    nombre_archivo VARCHAR(200),
+    mime_archivo VARCHAR(120),
+    tamano_archivo INT NOT NULL DEFAULT 0,
+    eliminado BOOLEAN NOT NULL DEFAULT FALSE
 ) DEFAULT CHARACTER SET utf8mb4;
 
 CREATE TABLE IF NOT EXISTS notificacion (
@@ -59,5 +66,12 @@ CREATE TABLE IF NOT EXISTS notificacion (
     usuario_id INT,
     mensaje TEXT NOT NULL,
     fecha TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    leida BOOLEAN NOT NULL DEFAULT FALSE
+    leida BOOLEAN NOT NULL DEFAULT FALSE,
+    enlace VARCHAR(255)
+) DEFAULT CHARACTER SET utf8mb4;
+
+CREATE TABLE IF NOT EXISTS favorito (
+    usuario_id INT NOT NULL,
+    audicion_id INT NOT NULL,
+    PRIMARY KEY (usuario_id, audicion_id)
 ) DEFAULT CHARACTER SET utf8mb4;

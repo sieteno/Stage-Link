@@ -12,14 +12,14 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 
-@WebFilter("*.jsp")
+@WebFilter(urlPatterns = {"*.jsp", "/portfolio-action", "/material", "/avatar"})
 public class SessionFilter implements Filter {
     private static final Set<String> ACCOUNT_PAGES = Set.of(
             "/dashboard.jsp", "/profile.jsp", "/portfolio.jsp", "/notifications.jsp", "/reset-password.jsp",
-            "/procesarPostulacion.jsp");
+            "/procesarPostulacion.jsp", "/actor-state.jsp", "/saved-audition.jsp", "/portfolio-action", "/material", "/avatar");
     private static final Set<String> PRODUCER_PAGES = Set.of(
             "/create-audition.jsp", "/edit-audition.jsp", "/subscription.jsp", "/actualizarPostulacion.jsp",
-            "/producer-state.jsp");
+            "/producer-state.jsp", "/account-state.jsp");
 
     @Override
     public void doFilter(ServletRequest rawRequest, ServletResponse rawResponse, FilterChain chain)
@@ -44,7 +44,18 @@ public class SessionFilter implements Filter {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
-        if (post && !Web.validCsrf(session, request.getParameter("csrf"))) {
+        if (Web.producer(session) && Set.of("/portfolio.jsp", "/portfolio-action").contains(path)) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        String supplied = null;
+        try {
+            if (post) supplied = request.getParameter("csrf");
+        } catch (IllegalStateException tooLarge) {
+            response.sendError(413, "El archivo supera el tamaño permitido.");
+            return;
+        }
+        if (post && !Web.validCsrf(session, supplied)) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Vuelve a abrir el formulario antes de enviarlo.");
             return;
         }

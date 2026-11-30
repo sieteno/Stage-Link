@@ -3,6 +3,14 @@
 <%@ page import="stagelink.Database" %>
 <%@ page import="stagelink.Web" %>
 <%@ page import="java.sql.*"%>
+<%
+    java.util.List<Casting.Application> actorApplications = java.util.List.of();
+    String actorError = "";
+    if (!Web.producer(session)) {
+        try (Connection conn = Database.open()) { actorApplications = Casting.applications(conn,Web.userId(session)); }
+        catch (SQLException error) { application.log("No se pudieron leer las postulaciones del artista.",error); actorError = "No se pudieron cargar tus postulaciones. Intenta de nuevo."; }
+    }
+%>
 <!doctype html>
 <html lang="es">
 <head>
@@ -20,7 +28,8 @@
 <link rel="stylesheet" href="${pageContext.request.contextPath}/css/styles.css">
 <link rel="stylesheet" href="${pageContext.request.contextPath}/css/producer.css">
 
-<!-- Scripts: shell compartido, datos simulados y lógica de la vista de Productora (en orden) -->
+<!-- Scripts: shell compartido, datos del servidor y lógica de la vista de Productora (en orden) -->
+<%@ include file="WEB-INF/account-state.jspf" %>
 <script src="${pageContext.request.contextPath}/javascript/app.js" defer></script>
 <% if (Web.producer(session)) {
     try (Connection producerConn = Database.open()) { %>
@@ -32,6 +41,7 @@
 } %>
 <script src="${pageContext.request.contextPath}/javascript/producer-data.js" defer></script>
 <script src="${pageContext.request.contextPath}/javascript/producer-dashboard.js" defer></script>
+<script src="${pageContext.request.contextPath}/javascript/actor-dashboard.js" defer></script>
 </head>
 <body data-page="dashboard" <%= Web.shellAttributes(session) %>>
 	<!-- Enlace de accesibilidad para saltar directamente al contenido -->
@@ -57,23 +67,26 @@
 							<p>Consulta el estado de cada proceso sin quedarte en una
 								espera indefinida.</p>
 						</div>
-						<a class="button" href="feed.jsp">Buscar audiciones</a>
+						<div class="heading-actions"><button class="button secondary" type="button" id="refresh-applications">Actualizar estado</button><a class="button" href="feed.jsp">Buscar audiciones</a></div>
 					</div>
 
 					<!-- Contenedor para las estadísticas de postulaciones del artista -->
-					<div class="stats-grid" id="application-stats"></div>
+					<p class="auth-message" data-type="error" id="actor-state-error" role="status" <%= actorError.isEmpty() ? "hidden" : "" %>><%= Web.html(actorError) %></p>
+                    <div class="stats-grid" id="application-stats">
+                    <div class="card stat-card"><strong><%= actorApplications.size() %></strong><span>Postulaciones</span></div>
+                    <% for (String status : new String[]{"pending","shortlisted","accepted","rejected"}) { %>
+                    <div class="card stat-card"><strong><%= actorApplications.stream().filter(item -> status.equals(item.status())).count() %></strong><span><%= Casting.APPLICATION_STATUS.get(status) %></span></div>
+                    <% } %></div>
 
 					<!-- Listado dinámico de postulaciones enviadas -->
 					<div class="application-list" id="application-list">
 <% if (!Web.producer(session)) {
-    try (Connection actorConn = Database.open()) {
-        java.util.List<Casting.Application> applications = Casting.applications(actorConn, Web.userId(session));
-        if (applications.isEmpty()) { %>
+        if (actorApplications.isEmpty() && actorError.isEmpty()) { %>
     <div class="empty-state card"><div class="empty-state-inner">
         <h2>Aún no tienes postulaciones</h2><p>Abre una convocatoria y elige un rol para postularte.</p>
     </div></div>
 <%      }
-        for (Casting.Application item : applications) { %>
+        for (Casting.Application item : actorApplications) { %>
     <article class="card application-card">
         <div>
             <h3><%= Web.html(item.title()) %></h3>
@@ -84,10 +97,6 @@
         <a class="button secondary small" href="audition.jsp?id=<%= item.auditionId() %>">Ver convocatoria</a>
     </article>
 <%      }
-    } catch (SQLException error) {
-        application.log("No se pudieron leer las postulaciones del artista.", error); %>
-    <p class="auth-message" data-type="error" role="alert">No se pudieron cargar tus postulaciones. Intenta de nuevo.</p>
-<%  }
 } %>
                         </div>
 				</section>
@@ -117,13 +126,15 @@
 
 				<div class="dashboard-grid">
 						<!-- Columna izquierda: Listado de convocatorias creadas por la productora -->
-						<aside>
+                        <aside id="management-panel">
 							<h2 class="section-title">Mis convocatorias</h2>
 							<div class="management-list" id="management-list"></div>
 						</aside>
 
 						<!-- Columna derecha: Detalle de candidatos inscritos en la audición seleccionada -->
-						<section>
+                        <section id="candidate-panel" tabindex="-1" aria-labelledby="candidate-panel-title" style="scroll-margin-top: 100px">
+                            <h2 class="section-title" id="candidate-panel-title">Postulaciones recibidas</h2>
+                            <a class="text-button" href="#management-panel">Volver a mis convocatorias</a>
 							<label class="field" style="margin-bottom: 16px"> <span
 								class="field-label">Candidatos de</span> <select class="select"
 								id="managed-audition"></select>
@@ -137,7 +148,10 @@
 								role="group" aria-label="Filtrar candidatos por estado"></div>
 
 							<!-- Listado de perfiles de los aspirantes -->
-							<div class="candidate-list" id="candidate-list"></div>
+							<div id="candidate-results" tabindex="-1" aria-labelledby="candidate-results-title" style="scroll-margin-top:100px">
+                                <h3 class="section-title" id="candidate-results-title">Candidatos</h3>
+                                <div class="candidate-list" id="candidate-list"></div>
+                            </div>
 						</section>
 					</div>
 				</section>
@@ -166,6 +180,7 @@
 			</button>
 		</header>
 		<div class="dialog-body" id="candidate-dialog-body"></div>
+        <p class="auth-message" id="candidate-save-error" data-type="error" role="alert" hidden style="margin: 0 20px"></p>
 		<footer class="dialog-actions">
 			<button class="button secondary" type="button" data-close-dialog>Cerrar</button>
 			<button class="button" type="button" id="candidate-save-note">Guardar

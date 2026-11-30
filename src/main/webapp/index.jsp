@@ -95,7 +95,7 @@
 
 				<!-- Botón alternativo para reanudar sesión previa -->
 				<a class="button secondary" id="resume-session" href="${pageContext.request.contextPath}/feed.jsp"
-					hidden style="width: 100%; margin-top: 14px"></a>
+					<%= Web.userId(session) > 0 ? "" : "hidden" %> style="width: 100%; margin-top: 14px">Continuar como <%= Web.html(session.getAttribute("userName")) %></a>
 
 				<!-- Enlace directo para iniciar sesión -->
 				<a class="text-button" id="sign-in-link"
@@ -106,9 +106,9 @@
 				<!-- Indicador dinámico de estado de conexión -->
 				<p class="demo-note" id="welcome-mode-note">
 					<% if (conexionActiva) { %>
-					✅ Conexión con base de datos MySQL local activa.
+					Encuentra tu próxima oportunidad en escena.
 					<% } else { %>
-					⚠️ No se pudo conectar a MySQL.
+					El servicio no está disponible en este momento. Intenta de nuevo más tarde.
 					<% } %>
 				</p>
 			</section>

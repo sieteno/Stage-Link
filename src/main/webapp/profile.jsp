@@ -11,11 +11,12 @@
     String biografia = "";
     String telefono = "";
     ActorProfile actorProfile = ActorProfile.empty();
+    Accounts.ProducerProfile producerProfile = Accounts.ProducerProfile.empty();
     boolean jsonRequest = "POST".equals(request.getMethod()) && request.getHeader("Accept") != null
             && request.getHeader("Accept").contains("application/json");
     try (Connection conn = Database.open()) {
         try (PreparedStatement stmt = conn.prepareStatement(
-                "SELECT nombre, ciudad, biografia, telefono, perfil_actor_json FROM usuario WHERE id = ?")) {
+                "SELECT nombre, ciudad, biografia, telefono, perfil_actor_json, perfil_productora_json FROM usuario WHERE id = ?")) {
             stmt.setInt(1, userId);
             try (ResultSet user = stmt.executeQuery()) {
                 if (!user.next()) throw new SQLException("No se encontró la cuenta del perfil.");
@@ -24,6 +25,7 @@
                 biografia = user.getString("biografia");
                 telefono = user.getString("telefono");
                 actorProfile = ActorProfile.read(user.getString("perfil_actor_json"));
+                producerProfile = Accounts.ProducerProfile.read(user.getString("perfil_productora_json"));
             }
         }
         if ("POST".equals(request.getMethod())) {
@@ -41,18 +43,22 @@
                     throw new IllegalArgumentException("Revisa el nombre y el tamaño de los datos del perfil.");
                 }
                 ActorProfile updated = esProductora ? actorProfile : ActorProfile.fromRequest(request, actorProfile);
+                Accounts.ProducerProfile company = esProductora ? Accounts.ProducerProfile.fromRequest(request, producerProfile) : producerProfile;
                 String sql = "UPDATE usuario SET nombre = ?, ciudad = ?, biografia = ?, telefono = ?, "
-                        + "perfil_actor_json = ? WHERE id = ?";
+                        + "perfil_actor_json = ?, perfil_productora_json = ? WHERE id = ?";
                 try (PreparedStatement stmt = conn.prepareStatement(sql)) {
                     stmt.setString(1, name);
                     stmt.setString(2, city);
                     stmt.setString(3, bio);
                     stmt.setString(4, phone);
                     stmt.setString(5, Casting.JSON.toJson(updated));
-                    stmt.setInt(6, userId);
+                    stmt.setString(6, Casting.JSON.toJson(company));
+                    stmt.setInt(7, userId);
                     stmt.executeUpdate();
                 }
                 actorProfile = updated;
+                producerProfile = company;
+                session.setAttribute("hasAvatar", !(esProductora ? company.avatar() : updated.avatar()).isEmpty());
                 session.setAttribute("userName", name);
                 mensajeFeedback = "Perfil actualizado.";
                 tipoMensaje = "success";
@@ -91,7 +97,8 @@
 <link rel="stylesheet" href="${pageContext.request.contextPath}/css/styles.css">
 <link rel="stylesheet" href="${pageContext.request.contextPath}/css/producer.css">
 
-<!-- Scripts: shell compartido, datos simulados y lógica de perfil de Productora (en orden) -->
+<!-- Scripts: shell compartido, datos del servidor y lógica de perfil de Productora (en orden) -->
+<%@ include file="WEB-INF/account-state.jspf" %>
 <script src="${pageContext.request.contextPath}/javascript/app.js" defer></script>
 <script src="${pageContext.request.contextPath}/javascript/producer-data.js" defer></script>
 <script src="${pageContext.request.contextPath}/javascript/producer-profile.js" defer></script>
@@ -106,8 +113,7 @@
 
 	<div class="app-frame">
 		<!-- Barra lateral de navegación compartida -->
-		<aside class="sidebar" id="sidebar">	<a class="text-button" href="reset-password.jsp">Cambiar contraseña</a>
-					</aside>
+		<aside class="sidebar" id="sidebar"></aside>
 
 		<div class="main-column">
 			<!-- Barra superior -->
@@ -130,7 +136,7 @@
 				</div>
 				<% } %>
 
-				<!-- Mensaje del guardado simulado de Productora (lo gestiona producer-profile.js) -->
+				<!-- Mensaje del guardado en el servidor de Productora (lo gestiona producer-profile.js) -->
 				<div class="auth-message" id="profile-message" role="status"
 					data-type="success" hidden style="margin-bottom: 20px;"></div>
 
@@ -144,14 +150,16 @@
 						<label class="button secondary" for="profile-avatar-input">Cambiar
 							foto</label> <input class="file-input" id="profile-avatar-input"
 							type="file" accept="image/png,image/jpeg,image/webp">
+                        <p class="form-note">PNG, JPG o WebP de hasta 500 KB.</p>
+                        <a class="text-button" href="reset-password.jsp">Cambiar contraseña</a>
 					</aside>
 
 					<!-- Columna derecha: Formulario completo de datos del perfil -->
 					<form class="card panel" id="profile-form" action="profile.jsp"
 						method="POST">
 						<%= Web.csrfInput(session) %>
-							<% if (!esProductora) { %>
-							<input type="hidden" name="avatar" value="<%= Web.html(actorProfile.avatar()) %>">
+							<input type="hidden" name="avatar" value="<%= Web.html(esProductora ? producerProfile.avatar() : actorProfile.avatar()) %>">
+                        <% if (!esProductora) { %>
 							<input type="hidden" name="workHistoryJson" value="<%= Web.html(Casting.JSON.toJson(actorProfile.workHistory())) %>">
 							<% } %>
 
@@ -259,28 +267,27 @@
 
 							<div class="form-grid">
 								<label class="field"><span class="field-label">Tipo
-										de compañía</span><input class="input" name="companyType"></label> <label
+										de compañía</span><input class="input" name="companyType" value="<%= Web.html(producerProfile.companyType()) %>"></label> <label
 									class="field"><span class="field-label">Tamaño
 										de la compañía</span><select class="select" name="companySize"><option
 											value="">Sin especificar</option>
-										<option>Independiente</option>
-										<option>Pequeña</option>
-										<option>Mediana</option>
-										<option>Grande</option></select></label> <label class="field"><span
+										<option <%= "Independiente".equals(producerProfile.companySize()) ? "selected" : "" %>>Independiente</option>
+										<option <%= "Pequeña".equals(producerProfile.companySize()) ? "selected" : "" %>>Pequeña</option>
+										<option <%= "Mediana".equals(producerProfile.companySize()) ? "selected" : "" %>>Mediana</option>
+										<option <%= "Grande".equals(producerProfile.companySize()) ? "selected" : "" %>>Grande</option></select></label> <label class="field"><span
 									class="field-label">Persona de contacto</span><input
-									class="input" name="contactName"></label> <label class="field"><span
+									class="input" name="contactName" value="<%= Web.html(producerProfile.contactName()) %>"></label> <label class="field"><span
 									class="field-label">Correo de contacto</span><input
-									class="input" type="email" name="contactEmail"
+									class="input" type="email" name="contactEmail" value="<%= Web.html(producerProfile.contactEmail()) %>"
 									autocomplete="email"></label> <label class="field span-2"><span
 									class="field-label">Sitio web</span><input class="input"
-									type="url" name="website" placeholder="https://"></label>
+									type="url" name="website" value="<%= Web.html(producerProfile.website()) %>" placeholder="https://"></label>
 							</div>
 						</section>
 
 						<!-- Botones de acción del formulario -->
 						<div class="form-actions">
-							<button class="button danger small" id="reset-demo" type="button" <%= esProductora ? "" : "hidden" %>>Restablecer
-								demo</button>
+
 							<button class="button" type="submit">Guardar cambios</button>
 						</div>
 					</form>

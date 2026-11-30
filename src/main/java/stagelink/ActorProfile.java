@@ -46,7 +46,7 @@ public record ActorProfile(String birthdate, String gender, String height, Strin
     }
 
     public Integer age() {
-        return birthdate.isEmpty() ? null : Period.between(LocalDate.parse(birthdate), LocalDate.now()).getYears();
+        return birthdate.isEmpty() ? null : Period.between(LocalDate.parse(birthdate), Web.today()).getYears();
     }
 
     public List<String> skillList() {
@@ -58,7 +58,7 @@ public record ActorProfile(String birthdate, String gender, String height, Strin
         if (!date.isEmpty()) {
             try {
                 LocalDate parsed = LocalDate.parse(date);
-                if (parsed.isAfter(LocalDate.now()) || parsed.isBefore(LocalDate.of(1900, 1, 1))) {
+                if (parsed.isAfter(Web.today()) || parsed.isBefore(LocalDate.of(1900, 1, 1))) {
                     throw new IllegalArgumentException("Revisa la fecha de nacimiento.");
                 }
             } catch (DateTimeParseException error) {
@@ -101,7 +101,7 @@ public record ActorProfile(String birthdate, String gender, String height, Strin
         return clean;
     }
 
-    private static String checkedAvatar(String value) {
+    static String checkedAvatar(String value) {
         String data = bounded(value, 700_000);
         if (data.isEmpty()) return "";
         if (!data.matches("data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+")) {

@@ -31,18 +31,7 @@
   }
 
   function getProfile() {
-    const profile = { displayName: session.sessionName || "Invitado", avatar: "" };
-    if (getRole() === "producer") {
-      try {
-        const company = JSON.parse(localStorage.getItem(storageKey("stagelink.producer.company")));
-        if (company) {
-          profile.displayName = company.displayName || company.name || profile.displayName;
-          profile.avatar = company.avatar || "";
-        }
-      } catch {
-        // El nombre de la cuenta sigue disponible si falla el almacenamiento.
-      }
-    }
+    const profile = { displayName: session.sessionName || "Invitado", avatar: session.sessionAvatar || "" };
     return profile;
   }
 

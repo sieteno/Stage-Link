@@ -1,210 +1,73 @@
-<%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ page import="stagelink.Database" %>
-<%@ page import="stagelink.Web" %>
-<%@ page import="java.sql.*"%>
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="stagelink.Database,stagelink.Catalog,stagelink.Casting,stagelink.Web,java.sql.*,java.util.*" %>
 <%
-    // =========================================================================
-    // LÓGICA DE SERVIDOR (JAVA / JDBC) - FEED DE AUDICIONES Y FILTROS
-    // =========================================================================
-    String queryParam = request.getParameter("query");
-    String typeParam = request.getParameter("type");
-    String compParam = request.getParameter("compensation");
-    
-
-    StringBuilder sqlBuilder = new StringBuilder("SELECT * FROM audicion WHERE publicada = TRUE");
-    
-    if (queryParam != null && !queryParam.trim().isEmpty()) {
-        sqlBuilder.append(" AND (titulo LIKE ? OR descripcion LIKE ?)");
-    }
-    if (typeParam != null && !typeParam.trim().isEmpty()) {
-        sqlBuilder.append(" AND tipo = ?");
-    }
-    if (compParam != null && !compParam.trim().isEmpty()) {
-        sqlBuilder.append(" AND tipo_compensacion = ?");
-    }
-    sqlBuilder.append(" ORDER BY id DESC");
-%>
-<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description"
-	content="Explora convocatorias teatrales activas en StageLink Auditions.">
-<title>Audiciones · StageLink</title>
-
-<!-- Icono vectorial SVG de la plataforma -->
-<link rel="icon" type="image/svg+xml"
-	href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a0a0a'/%3E%3Cpath d='M18 18h30v8H27v7h17v8H27v10h-9z' fill='white'/%3E%3C/svg%3E">
-
-<!-- Hojas de estilo y scripts corregidos con ContextPath -->
-<link rel="stylesheet" href="${pageContext.request.contextPath}/css/styles.css">
-<script src="${pageContext.request.contextPath}/javascript/app.js" defer></script>
-</head>
-<body data-page="feed" <%= Web.shellAttributes(session) %>>
-	<a class="skip-link" href="#main-content">Saltar al contenido</a>
-
-	<div class="app-frame">
-		<aside class="sidebar" id="sidebar"></aside>
-
-		<div class="main-column">
-			<header class="topbar" id="topbar"></header>
-
-			<main class="content" id="main-content">
-				<div class="page-heading">
-					<div>
-						<h1>Audiciones abiertas</h1>
-						<p>Encuentra oportunidades por disciplina, ubicación y tipo de compensación.</p>
-					</div>
-					<div class="heading-actions">
-						<a class="button secondary" id="feed-primary-action"
-							href="${pageContext.request.contextPath}/create-audition.jsp">Publicar convocatoria</a>
-					</div>
-				</div>
-
-				<form class="filters" id="filter-form" role="search"
-					action="feed.jsp" method="GET">
-					<label class="search-field"> <span class="sr-only">Buscar
-							por obra, compañía, rol o ubicación</span> <svg viewBox="0 0 24 24"
-							fill="none" stroke="currentColor" stroke-width="1.8"
-							aria-hidden="true">
-              <circle cx="11" cy="11" r="7"></circle>
-              <path d="m20 20-4-4"></path>
-            </svg> <input class="input" type="search" name="query"
-						placeholder="Obra, compañía, rol…" autocomplete="off"
-						value="<%= Web.html(queryParam) %>">
-					</label> <label class="field"> <span class="sr-only">Tipo de
-							proyecto</span> <select class="select" name="type"
-						onchange="this.form.submit()">
-							<option value="">Todo tipo</option>
-							<option value="Teatro"
-								<%= "Teatro".equals(typeParam) ? "selected" : "" %>>Teatro</option>
-							<option value="Musical"
-								<%= "Musical".equals(typeParam) ? "selected" : "" %>>Musical</option>
-							<option value="Cortometraje"
-								<%= "Cortometraje".equals(typeParam) ? "selected" : "" %>>Cortometraje</option>
-					</select>
-					</label> <label class="field"> <span class="sr-only">Tipo de
-							compensación</span> <select class="select" name="compensation"
-						onchange="this.form.submit()">
-							<option value="">Toda compensación</option>
-							<option value="paid"
-								<%= "paid".equals(compParam) ? "selected" : "" %>>Remunerado</option>
-							<option value="ad-honorem"
-								<%= "ad-honorem".equals(compParam) ? "selected" : "" %>>Ad
-								honorem</option>
-							<option value="experience"
-								<%= "experience".equals(compParam) ? "selected" : "" %>>Intercambio</option>
-					</select>
-					</label> <label class="field"> <span class="sr-only">Tipo de
-							rol</span> <select class="select" name="role">
-							<option value="">Todo rol</option>
-							<option>Principal</option>
-							<option>Reparto</option>
-							<option>Ensamble</option>
-					</select>
-					</label> <label class="field"> <span class="sr-only">Ubicación</span>
-						<select class="select" name="location">
-							<option value="">Toda ubicación</option>
-					</select>
-					</label> <label class="field"> <span class="sr-only">Tamaño
-							de la compañía</span> <select class="select" name="companySize">
-							<option value="">Toda compañía</option>
-							<option>Independiente</option>
-							<option>Pequeña</option>
-							<option>Mediana</option>
-							<option>Grande</option>
-					</select>
-					</label> <label class="filter-toggle"> <input type="checkbox"
-						name="saved"> Solo guardadas
-					</label>
-					<button type="submit" class="button ghost small">Buscar</button>
-				</form>
-
-				<div class="page-heading" style="margin-bottom: 12px">
-					<p class="results-meta" id="results-count" aria-live="polite">Resultados
-						en vivo desde MySQL</p>
-					<a class="button ghost small" id="clear-filters" href="feed.jsp">Limpiar
-						filtros</a>
-				</div>
-
-				<section class="audition-grid" id="audition-results"
-					aria-label="Resultados de audiciones">
-					<%
-            int cantidadResultados = 0;
-            try (Connection conn = Database.open()) {
-                
-                PreparedStatement stmt = conn.prepareStatement(sqlBuilder.toString());
-                
-                int paramIndex = 1;
-                if (queryParam != null && !queryParam.trim().isEmpty()) {
-                    String pattern = "%" + queryParam.trim() + "%";
-                    stmt.setString(paramIndex++, pattern);
-                    stmt.setString(paramIndex++, pattern);
-                }
-                if (typeParam != null && !typeParam.trim().isEmpty()) {
-                    stmt.setString(paramIndex++, typeParam);
-                }
-                if (compParam != null && !compParam.trim().isEmpty()) {
-                    stmt.setString(paramIndex++, compParam);
-                }
-
-                ResultSet rs = stmt.executeQuery();
-
-                while (rs.next()) {
-                    cantidadResultados++;
-                    int id = rs.getInt("id");
-                    String titulo = rs.getString("titulo");
-                    String tipo = rs.getString("tipo");
-                    String descripcion = rs.getString("descripcion");
-                    String lugar = rs.getString("lugar");
-          %>
-					<article class="card audition-card"
-						style="padding: 20px; margin-bottom: 16px;">
-						<header style="margin-bottom: 10px;">
-							<span class="badge"
-								style="background: #e0e0e0; padding: 4px 8px; border-radius: 4px; font-size: 0.8rem;"><%= Web.html(tipo) %></span>
-							<h2 style="margin-top: 8px;">
-								<a href="${pageContext.request.contextPath}/audition.jsp?id=<%= id %>"
-									style="text-decoration: none; color: inherit;"><%= Web.html(titulo) %></a>
-							</h2>
-						</header>
-						<p style="color: #666; font-size: 0.95rem;"><%= Web.html(descripcion) %></p>
-						<footer
-							style="margin-top: 15px; display: flex; justify-content: space-between; align-items: center;">
-							<small>📍 <%= Web.html(lugar) %></small> <a
-								href="${pageContext.request.contextPath}/audition.jsp?id=<%= id %>" class="button secondary small">Ver
-								detalles</a>
-						</footer>
-					</article>
-					<%
-                }
-                
-                if (cantidadResultados == 0) {
-          %>
-					<div class="empty-state" style="padding: 40px; text-align: center;">
-						<p>No se encontraron convocatorias que coincidan con los filtros seleccionados.</p>
-					</div>
-					<%
-                }
-
-                rs.close();
-                stmt.close();
-            } catch (SQLException e) {
-                application.log("No se pudo leer el feed.", e);
-          %>
-					<div class="auth-message" data-type="error">
-						Error al cargar las convocatorias:
-						No se pudieron cargar las convocatorias.
-					</div>
-					<%
+    List<Catalog.Entry> entries = List.of();
+    List<Catalog.Entry> results = new ArrayList<>();
+    Set<Integer> saved = Set.of();
+    Set<String> roles = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    Set<String> locations = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    Set<String> types = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    String feedError = "";
+    boolean onlySaved = request.getParameter("saved") != null;
+    try (Connection conn = Database.open()) {
+        entries = Catalog.list(conn,Web.userId(session));
+        saved = Catalog.saved(conn,Web.userId(session));
+        for (Catalog.Entry entry : entries) {
+            if (entry.matches(request,saved)) results.add(entry);
+            if (entry.audition().accepting() || onlySaved && saved.contains(entry.audition().id())) {
+                types.add(entry.audition().type());
+                for (Casting.Role role : entry.audition().roles()) roles.add(role.name());
+                if (entry.location() != null && !entry.location().isBlank()) locations.add(entry.location());
             }
-          %>
-				</section>
-			</main>
-
-			<nav class="mobile-nav" id="mobile-nav"></nav>
-		</div>
-	</div>
-</body>
-</html>
+        }
+    } catch (SQLException error) {
+        application.log("No se pudo cargar el catálogo.",error);
+        feedError = "No se pudieron cargar las convocatorias. Intenta de nuevo.";
+        response.setStatus(503);
+    }
+    String returnTo = "feed.jsp" + (request.getQueryString() == null ? "" : "?" + request.getQueryString());
+%>
+<!doctype html><html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audiciones · StageLink</title><link rel="stylesheet" href="css/styles.css"><script src="javascript/app.js" defer></script>
+</head><body data-page="feed" <%= Web.shellAttributes(session) %>>
+<a class="skip-link" href="#main-content">Saltar al contenido</a>
+<div class="app-frame"><aside class="sidebar" id="sidebar"></aside><div class="main-column">
+<header class="topbar" id="topbar"></header><main class="content" id="main-content">
+<div class="page-heading"><div><h1><%= onlySaved ? "Convocatorias guardadas" : "Audiciones abiertas" %></h1><p>Busca por obra, compañía, rol o ubicación.</p></div>
+<a class="button secondary" id="feed-primary-action" href="<%= Web.producer(session) ? "create-audition.jsp" : Web.userId(session) > 0 ? "portfolio.jsp" : "auth.jsp" %>"><%= Web.producer(session) ? "Publicar convocatoria" : Web.userId(session) > 0 ? "Mi portafolio" : "Iniciar sesión" %></a></div>
+<form class="filters" id="filter-form" role="search" action="feed.jsp" method="GET">
+<label class="field"><span class="sr-only">Buscar por obra, compañía, rol o ubicación</span><input class="input" type="search" name="query" placeholder="Obra, compañía, rol…" value="<%= Web.html(request.getParameter("query")) %>"></label>
+<label class="field"><span class="sr-only">Tipo de proyecto</span><select class="select" name="type"><option value="">Todo tipo</option>
+<% for (String value : types) { %><option <%= value.equals(request.getParameter("type")) ? "selected" : "" %>><%= Web.html(value) %></option><% } %></select></label>
+<label class="field"><span class="sr-only">Compensación</span><select class="select" name="compensation"><option value="">Toda compensación</option>
+<% for (String[] option : new String[][]{{"paid","Remunerado"},{"ad-honorem","Ad honorem"},{"experience","Intercambio"}}) { %>
+<option value="<%= option[0] %>" <%= option[0].equals(request.getParameter("compensation")) ? "selected" : "" %>><%= option[1] %></option><% } %></select></label>
+<label class="field"><span class="sr-only">Rol</span><select class="select" name="role"><option value="">Todo rol</option>
+<% for (String value : roles) { %><option <%= value.equals(request.getParameter("role")) ? "selected" : "" %>><%= Web.html(value) %></option><% } %></select></label>
+<label class="field"><span class="sr-only">Ubicación</span><select class="select" name="location"><option value="">Toda ubicación</option>
+<% for (String value : locations) { %><option <%= value.equals(request.getParameter("location")) ? "selected" : "" %>><%= Web.html(value) %></option><% } %></select></label>
+<label class="field"><span class="sr-only">Tamaño de la compañía</span><select class="select" name="companySize"><option value="">Toda compañía</option>
+<% for (String value : new String[]{"Independiente","Pequeña","Mediana","Grande"}) { %><option <%= value.equals(request.getParameter("companySize")) ? "selected" : "" %>><%= value %></option><% } %></select></label>
+<label class="filter-toggle"><input type="checkbox" name="saved" <%= onlySaved ? "checked" : "" %>>Solo guardadas</label>
+<button class="button ghost small" type="submit">Buscar</button></form>
+<div class="page-heading"><p class="results-meta" id="results-count" aria-live="polite"><%= results.size() %> <%= results.size() == 1 ? "convocatoria" : "convocatorias" %></p>
+<a class="button ghost small" id="clear-filters" href="feed.jsp">Limpiar filtros</a></div>
+<% if (!feedError.isEmpty()) { %><p class="auth-message" role="alert" data-type="error"><%= Web.html(feedError) %></p><% } %>
+<% if (onlySaved && Web.userId(session) == 0) { %><p>Inicia sesión para guardar convocatorias y consultar tu lista.</p><a class="button" href="auth.jsp">Iniciar sesión</a><% } %>
+<section class="audition-grid" id="audition-results" aria-label="Resultados de audiciones">
+<% for (Catalog.Entry entry : results) { Casting.Audition item = entry.audition(); boolean isSaved = saved.contains(item.id()); %>
+<article class="card panel audition-card" data-audition-id="<%= item.id() %>">
+<span class="badge"><%= Web.html(item.type()) %></span><span class="badge"><%= item.accepting() ? "Abierta" : "Cerrada" %></span>
+<h2><a href="audition.jsp?id=<%= item.id() %>"><%= Web.html(item.title()) %></a></h2>
+<p><%= Web.html(item.company()) %></p><p><%= Web.html(item.description().length() > 240 ? item.description().substring(0,240) + "…" : item.description()) %></p>
+<p class="form-note"><%= Web.html(entry.location()) %> · <%= Web.html(item.compensation()) %></p>
+<div class="form-actions"><a class="button secondary small" href="audition.jsp?id=<%= item.id() %>">Ver detalles</a>
+<% if (Web.userId(session) > 0) { %>
+<form action="saved-audition.jsp" method="POST">
+<%= Web.csrfInput(session) %><input type="hidden" name="id" value="<%= item.id() %>"><input type="hidden" name="action" value="<%= isSaved ? "remove" : "save" %>"><input type="hidden" name="returnTo" value="<%= Web.html(returnTo) %>">
+<button class="text-button" type="submit" aria-pressed="<%= isSaved %>"><%= isSaved ? "Quitar de guardadas" : "Guardar convocatoria" %></button></form>
+<% } %></div></article>
+<% } if (results.isEmpty() && feedError.isEmpty()) { %><div class="empty-state card panel"><p>No se encontraron convocatorias con estos filtros.</p></div><% } %>
+</section></main><nav class="mobile-nav" id="mobile-nav"></nav></div></div>
+</body></html>

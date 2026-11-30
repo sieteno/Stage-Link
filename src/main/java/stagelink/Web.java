@@ -42,6 +42,10 @@ public final class Web {
         return "producer".equals(session.getAttribute("userRole"));
     }
 
+    public static java.time.LocalDate today() {
+        return java.time.LocalDate.now(java.time.ZoneId.of("America/Panama"));
+    }
+
     public static String csrfInput(HttpSession session) {
         return "<input type=\"hidden\" name=\"csrf\" value=\"" + csrf(session) + "\">";
     }
@@ -49,7 +53,8 @@ public final class Web {
     public static String shellAttributes(HttpSession session) {
         return "data-session-user=\"" + userId(session) + "\" data-session-role=\""
                 + (producer(session) ? "producer" : "actor") + "\" data-session-name=\""
-                + html(session.getAttribute("userName")) + "\" data-csrf=\"" + csrf(session) + "\"";
+                + html(session.getAttribute("userName")) + "\" data-session-avatar=\""
+                + (Boolean.TRUE.equals(session.getAttribute("hasAvatar")) ? "avatar" : "") + "\" data-csrf=\"" + csrf(session) + "\"";
     }
 
     static boolean validCsrf(HttpSession session, String supplied) {

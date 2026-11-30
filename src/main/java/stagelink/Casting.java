@@ -33,7 +33,7 @@ public final class Casting {
                            String date, String time, boolean published, List<Role> roles,
                            List<String> materials, boolean rolesStored) {
         public boolean accepting() {
-            return published && (deadline == null || !LocalDate.parse(deadline).isBefore(LocalDate.now()));
+            return published && (deadline == null || !LocalDate.parse(deadline).isBefore(Web.today()));
         }
     }
 
@@ -116,7 +116,7 @@ public final class Casting {
         }
     }
 
-    private static Audition audition(ResultSet row) throws SQLException {
+    static Audition audition(ResultSet row) throws SQLException {
         String roles = row.getString("roles_json");
         return new Audition(row.getInt("id"), row.getInt("productora_id"), row.getString("titulo"),
                 row.getString("compania"), row.getString("tipo"), row.getString("descripcion"),
@@ -140,13 +140,14 @@ public final class Casting {
 
     public static List<Material> portfolio(Connection conn, int userId) throws SQLException {
         List<Material> materials = new ArrayList<>();
-        String sql = "SELECT id, nombre, tipo_material, enlace_externo FROM portafolio WHERE usuario_id = ? ORDER BY id";
+        String sql = "SELECT id, nombre, tipo_material, enlace_externo, nombre_archivo FROM portafolio WHERE usuario_id = ? AND eliminado = FALSE ORDER BY id";
         try (PreparedStatement query = conn.prepareStatement(sql)) {
             query.setInt(1, userId);
             try (ResultSet row = query.executeQuery()) {
                 while (row.next()) {
                     String url = row.getString("enlace_externo");
-                    if (url != null && Web.httpLink(url)) {
+                    if (row.getString("nombre_archivo") != null) url = "material?id=" + row.getInt("id");
+                    if (url != null && (Web.httpLink(url) || url.matches("material\\?id=[0-9]+"))) {
                         materials.add(new Material(Integer.toString(row.getInt("id")), row.getString("tipo_material"),
                                 row.getString("nombre"), url));
                     }
@@ -215,13 +216,11 @@ public final class Casting {
                 query.executeUpdate();
             }
             if (audition.producerId() > 0) {
-                try (PreparedStatement query = conn.prepareStatement(
-                        "INSERT INTO notificacion (usuario_id, mensaje) VALUES (?, ?)")) {
-                    query.setInt(1, audition.producerId());
-                    query.setString(2, "Nueva postulación para " + role.name() + " en " + audition.title() + ".");
-                    query.executeUpdate();
-                }
+                Notifications.add(conn, audition.producerId(), "Nueva postulación para " + role.name() + " en " + audition.title() + ".",
+                        "dashboard.jsp?audition=db-" + auditionId);
             }
+            Notifications.add(conn, userId, "Tu postulación para " + role.name() + " en " + audition.title() + " fue enviada.",
+                    "audition.jsp?id=" + auditionId);
             conn.commit();
         } catch (SQLException | RuntimeException error) {
             conn.rollback();
@@ -299,6 +298,7 @@ public final class Casting {
                     item.put("bio", row.getString("biografia"));
                     item.put("phone", row.getString("telefono"));
                     ActorProfile profile = ActorProfile.read(row.getString("perfil_actor_json"));
+                    item.put("avatarUrl", profile.avatar().isEmpty() ? "" : "avatar?user=" + row.getInt("actor_id"));
                     item.put("age", profile.age());
                     item.put("height", profile.height());
                     item.put("gender", profile.gender());
@@ -331,15 +331,46 @@ public final class Casting {
         if (score != null && (score < 0 || score > 5)) {
             throw new IllegalArgumentException("La calificación debe estar entre 0 y 5.");
         }
-        try (PreparedStatement query = conn.prepareStatement(sql)) {
-            query.setString(1, status);
-            query.setObject(2, score, java.sql.Types.INTEGER);
-            query.setString(3, note == null ? null : bounded(note, 500));
-            query.setInt(4, id);
-            query.setInt(5, producerId);
-            if (query.executeUpdate() == 0) {
-                throw new IllegalArgumentException("La postulación no está disponible para tu cuenta.");
+        conn.setAutoCommit(false);
+        try {
+            int actorId;
+            int auditionId;
+            String previousStatus;
+            String title;
+            String roleName;
+            try (PreparedStatement lock = conn.prepareStatement(
+                    "SELECT p.actor_id, p.audicion_id, p.estado, p.nombre_rol, a.titulo FROM postulacion p "
+                    + "JOIN audicion a ON a.id = p.audicion_id WHERE p.id = ? AND a.productora_id = ? FOR UPDATE")) {
+                lock.setInt(1, id);
+                lock.setInt(2, producerId);
+                try (ResultSet row = lock.executeQuery()) {
+                    if (!row.next()) throw new IllegalArgumentException("La postulación no está disponible para tu cuenta.");
+                    actorId = row.getInt("actor_id");
+                    auditionId = row.getInt("audicion_id");
+                    previousStatus = row.getString("estado");
+                    title = row.getString("titulo");
+                    roleName = row.getString("nombre_rol");
+                }
             }
+            try (PreparedStatement query = conn.prepareStatement(sql)) {
+                query.setString(1, status);
+                query.setObject(2, score, java.sql.Types.INTEGER);
+                query.setString(3, note == null ? null : bounded(note, 500));
+                query.setInt(4, id);
+                query.setInt(5, producerId);
+                query.executeUpdate();
+            }
+            if (status != null && !status.equals(previousStatus)) {
+                Notifications.add(conn, actorId, "Tu postulación para " + roleName + " en " + title + ": "
+                        + APPLICATION_STATUS.get(status) + ".", "audition.jsp?id=" + auditionId);
+            }
+            conn.commit();
+        } catch (SQLException | RuntimeException error) {
+            conn.rollback();
+            throw error;
+        } finally {
+            conn.setAutoCommit(true);
         }
+
     }
 }

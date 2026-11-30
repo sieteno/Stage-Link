@@ -18,7 +18,8 @@
 <link rel="stylesheet" href="${pageContext.request.contextPath}/css/styles.css">
 <link rel="stylesheet" href="${pageContext.request.contextPath}/css/producer.css">
 
-<!-- Scripts: shell compartido, datos simulados y lógica de edición (se ejecutan en orden) -->
+<!-- Scripts: shell compartido, datos del servidor y lógica de edición (se ejecutan en orden) -->
+<%@ include file="WEB-INF/account-state.jspf" %>
 <script src="${pageContext.request.contextPath}/javascript/app.js" defer></script>
 <% if (Web.producer(session)) {
     try (Connection producerConn = Database.open()) { %>
@@ -96,7 +97,7 @@
 
 				<!-- ============================================================= -->
 				<!-- Formulario de edición (lo muestra producer-edit.js)            -->
-				<!-- Sin "action": el envío lo intercepta el JS (guardado simulado)  -->
+				<!-- Sin "action": el envío lo intercepta el JS (guardado en el servidor)  -->
 				<!-- ============================================================= -->
 				<section id="edit-form-container" hidden>
 					<form class="card" id="edit-audition-form" novalidate>

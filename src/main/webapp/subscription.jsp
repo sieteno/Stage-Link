@@ -8,7 +8,8 @@
   <title>Suscripción · StageLink</title>
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/producer.css">
-  <script src="javascript/app.js" defer></script>
+  <%@ include file="WEB-INF/account-state.jspf" %>
+<script src="javascript/app.js" defer></script>
   <script src="javascript/producer-data.js" defer></script>
   <script src="javascript/subscription.js" defer></script>
 </head>
@@ -25,6 +26,7 @@
             <p>Elige un plan y activa una suscripción de prueba.</p>
           </div>
         </div>
+        <p class="auth-message" id="subscription-message" data-type="error" role="alert" hidden></p>
         <section class="card panel" id="subscription-role-guard" hidden>
           <p>La suscripción está disponible para cuentas de Productora.</p>
           <a class="button secondary" href="feed.jsp">Ver convocatorias</a>
@@ -33,6 +35,7 @@
           <h2>Suscripción activa</h2>
           <p id="active-summary"></p>
           <a class="button" href="create-audition.jsp">Crear convocatoria</a>
+          <button class="button secondary" id="cancel-active-subscription" type="button">Cancelar suscripción</button>
         </section>
         <section id="subscription-flow" hidden>
           <ol class="stepper" aria-label="Progreso de suscripción">
@@ -53,13 +56,8 @@
                 <dt>Precio de referencia</dt><dd id="summary-price"></dd>
                 <dt>Importe simulado</dt><dd id="summary-total"></dd>
               </dl>
-              <p>El pago es simulado. Se usará una tarjeta de prueba.</p>
+              <p>La activación es de prueba y gratuita. No se piden datos de tarjeta ni se realizan cobros.</p>
               <form id="payment-form" novalidate>
-                <input id="card-name" type="hidden" value="StageLink Demo">
-                <input id="card-number" type="hidden" value="4242 4242 4242 4242">
-                <input id="card-expiry" type="hidden" value="12/99">
-                <input id="card-cvc" type="hidden" value="123">
-                <input id="card-email" type="hidden" value="demo@example.test">
                 <div class="auth-message" id="pay-error" role="alert" data-type="error" hidden></div>
                 <div class="form-actions">
                   <button type="button" class="button secondary" data-prev-step>Volver a los planes</button>
@@ -77,10 +75,10 @@
               <h2>Suscripción de prueba activa</h2>
               <dl>
                 <dt>Plan</dt><dd id="receipt-plan"></dd>
-                <dt>Importe simulado</dt><dd id="receipt-amount"></dd>
-                <dt>Tarjeta de prueba</dt><dd id="receipt-card"></dd>
+                <dt>Importe cobrado</dt><dd id="receipt-amount"></dd>
+                <dt>Pago</dt><dd id="receipt-card"></dd>
                 <dt>Referencia</dt><dd id="receipt-ref"></dd>
-                <dt>Renovación</dt><dd id="receipt-renews"></dd>
+                <dt>Válida hasta</dt><dd id="receipt-renews"></dd>
               </dl>
               <a class="button" href="create-audition.jsp">Crear convocatoria</a>
             </section>

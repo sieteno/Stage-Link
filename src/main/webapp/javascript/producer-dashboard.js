@@ -81,6 +81,7 @@
       const snapshot = JSON.stringify(state);
       if (snapshot !== serverSnapshot) {
         Data.replaceServerState(state);
+        renderSubscriptionNotice();
         serverSnapshot = snapshot;
         if (!Data.getAudition(selectedId)) selectedId = pickInitialAudition();
         renderAll();
@@ -112,6 +113,12 @@
   function starsText(rating) {
     const value = Math.max(0, Math.min(5, Number(rating) || 0));
     return "★".repeat(value) + "☆".repeat(5 - value);
+  }
+
+  function candidateAvatar(candidate) {
+    return candidate.avatarUrl && /^avatar\?user=[0-9]+$/.test(candidate.avatarUrl)
+      ? '<img src="' + esc(candidate.avatarUrl) + '" alt="">'
+      : esc(initials(candidate.name));
   }
 
   function roleNameOf(audition, roleId, previousName) {
@@ -190,7 +197,7 @@
               <span class="badge">${audition.roles.length} ${audition.roles.length === 1 ? "rol" : "roles"}</span>
             </div>
             <div class="management-card-actions" style="margin-top: 12px">
-              <button class="button small" type="button" data-select-audition="${esc(audition.id)}">Ver candidatos</button>
+              <button class="button small" type="button" data-select-audition="${esc(audition.id)}" aria-controls="candidate-results" aria-pressed="${selected}">Ver candidatos</button>
               <a class="button secondary small" href="edit-audition.jsp?id=${encodeURIComponent(audition.id)}">Editar</a>
               <button class="button secondary small" type="button" data-audition-status="${esc(audition.id)}" data-next-status="${esc(action.next)}">${esc(action.label)}</button>
             </div>
@@ -266,7 +273,7 @@
 
       return `
         <article class="card candidate-card" data-candidate-id="${esc(candidate.id)}">
-          <span class="avatar" aria-hidden="true">${esc(initials(candidate.name))}</span>
+          <span class="avatar" aria-hidden="true">${candidateAvatar(candidate)}</span>
           <div>
             <h3>${esc(candidate.name)}</h3>
             <p>${[candidate.city, candidate.age ? candidate.age + " años" : "", roleNameOf(audition, candidate.roleId, candidate.roleName)].filter(Boolean).map(esc).join(" · ")}</p>
@@ -288,6 +295,9 @@
 
   // Redibuja lo que depende de los candidatos y la convocatoria seleccionada
   function renderAll() {
+    const selected = Data.getAudition(selectedId);
+    $("#candidate-panel-title").textContent = selected ? "Postulaciones: " + selected.title : "Postulaciones recibidas";
+    $("#candidate-results-title").textContent = selected ? "Candidatos de " + selected.title : "Candidatos";
     renderAuditions();
     renderAuditionSelect();
     renderStats();
@@ -295,10 +305,19 @@
     renderCandidates();
   }
 
-  function selectAudition(id) {
+  function selectAudition(id, reveal = false) {
     selectedId = id;
     statusFilter = "all";
     renderAll();
+    const url = new URL(window.location.href);
+    url.searchParams.set("audition", id);
+    if (reveal) url.hash = "candidate-results";
+    window.history.replaceState(null, "", url);
+    if (reveal) {
+      const panel = $("#candidate-results");
+      panel.focus({ preventScroll: true });
+      panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   }
 
   function paintRating() {
@@ -315,6 +334,7 @@
   function openCandidate(id) {
     const candidate = Data.getCandidate(id);
     if (!candidate) return;
+    $("#candidate-save-error").hidden = true;
     const audition = Data.getAudition(candidate.auditionId);
 
     dialogCandidateId = id;
@@ -338,7 +358,7 @@
 
     const materials = (candidate.materials || []).map((material) => {
       const label = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${MATERIAL_ICONS[material.type] || MATERIAL_ICONS.document}</svg>${esc(material.name)}`;
-      if (material.url && /^https?:\/\//i.test(material.url)) {
+      if (material.url && (/^https?:\/\//i.test(material.url) || /^material\?id=[0-9]+$/.test(material.url))) {
         return `<a class="material-chip" href="${esc(material.url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
       }
       return `<span class="material-chip">${label}</span>`;
@@ -357,7 +377,7 @@
 
     dialogBody.innerHTML = `
       <div class="cand-detail-head">
-        <span class="avatar" aria-hidden="true">${esc(initials(candidate.name))}</span>
+        <span class="avatar" aria-hidden="true">${candidateAvatar(candidate)}</span>
         <div>
           <h3>${esc(candidate.name)}</h3>
           <p>${esc(candidate.city)}</p>
@@ -415,7 +435,7 @@
     if (!candidate) return;
     const noteField = $("#dialog-note");
     const note = noteField ? noteField.value : "";
-    const errorMessage = $("#audition-status-error");
+    const errorMessage = $("#candidate-save-error");
     dialogSave.disabled = true;
     mutations += 1;
     revision += 1;
@@ -444,7 +464,7 @@
     auditionList.addEventListener("click", async (event) => {
       const selectButton = event.target.closest("[data-select-audition]");
       if (selectButton) {
-        selectAudition(selectButton.dataset.selectAudition);
+        selectAudition(selectButton.dataset.selectAudition, true);
         return;
       }
 

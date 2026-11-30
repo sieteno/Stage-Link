@@ -1,0 +1,9 @@
+<%@ page import="stagelink.Accounts" %>
+<% if (Web.producer(session)) {
+    try (java.sql.Connection accountConn = stagelink.Database.open()) { %>
+<script type="application/json" id="producer-account-data"><%= stagelink.Casting.JSON.toJson(Accounts.state(accountConn, Web.userId(session))) %></script>
+<%  } catch (java.sql.SQLException accountError) {
+        application.log("No se pudo cargar la cuenta de productora.", accountError); %>
+<script type="application/json" id="producer-account-data">{"company":{},"subscription":null,"plans":[],"error":true}</script>
+<%  }
+} %>

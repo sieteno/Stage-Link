@@ -20,6 +20,7 @@
                 if (id == 0 || (!"published".equals(status) && !"closed".equals(status))) {
                     throw new IllegalArgumentException();
                 }
+                if ("published".equals(status)) Accounts.requireSubscription(conn, userId);
                 try (PreparedStatement stmt = conn.prepareStatement(
                         "UPDATE audicion SET publicada = ? WHERE id = ? AND productora_id = ?")) {
                     stmt.setBoolean(1, "published".equals(status));
@@ -31,6 +32,7 @@
                     }
                 }
             } else {
+                if (id == 0) Accounts.requireSubscription(conn, userId);
                 String rolesJson = Casting.normalizeRoles(request.getParameter("rolesJson"));
                 String materialsJson = Casting.normalizeMaterials(request.getParameter("materialsJson"));
                 if (materialsJson == null && request.getParameterValues("materials") != null) {
@@ -43,8 +45,16 @@
                         || description.isEmpty() || description.length() > 12_000) {
                     throw new IllegalArgumentException();
                 }
+                if (id == 0 && rolesJson == null) throw new IllegalArgumentException("Agrega al menos un rol.");
                 java.time.LocalDate deadline = java.time.LocalDate.parse(Web.field(request, "deadline"));
                 java.time.LocalDate auditionDate = java.time.LocalDate.parse(Web.field(request, "date"));
+                if (id == 0 && deadline.isBefore(Web.today())) throw new IllegalArgumentException("La fecha límite no puede estar en el pasado.");
+                if (!java.util.Set.of("paid","ad-honorem","experience").contains(Web.field(request,"compensationType"))
+                        || Web.field(request,"compensation").length() > 255 || Web.field(request,"requirements").length() > 12000
+                        || Web.field(request,"location").isBlank() || Web.field(request,"location").length() > 255
+                        || Web.field(request,"district").isBlank() || Web.field(request,"district").length() > 120) {
+                    throw new IllegalArgumentException("Revisa la compensación, los requisitos y la ubicación.");
+                }
                 java.time.LocalTime time = java.time.LocalTime.parse(Web.field(request, "time"));
                 if (auditionDate.isBefore(deadline)) {
                     throw new IllegalArgumentException();
@@ -96,7 +106,7 @@
             }
             return;
         } catch (IllegalArgumentException | java.time.DateTimeException error) {
-            mensajeFeedback = "Revisa el título, la descripción y las fechas de la convocatoria.";
+            mensajeFeedback = error.getMessage() != null && error instanceof IllegalArgumentException ? error.getMessage() : "Revisa el título, la descripción y las fechas de la convocatoria.";
             response.setStatus(400);
         } catch (SQLException error) {
             application.log("No se pudo guardar la convocatoria.", error);
@@ -105,7 +115,7 @@
         }
         if (json) {
             response.setContentType("application/json; charset=UTF-8");
-            out.print("{\"error\":\"" + mensajeFeedback + "\"}");
+            out.print(Casting.JSON.toJson(java.util.Map.of("error", mensajeFeedback)));
             return;
         }
         tipoMensaje = "error";
@@ -128,7 +138,8 @@
 <link rel="stylesheet" href="${pageContext.request.contextPath}/css/styles.css">
 <link rel="stylesheet" href="${pageContext.request.contextPath}/css/producer.css">
 
-<!-- Scripts: shell compartido, datos simulados y lógica de la página (se ejecutan en orden) -->
+<!-- Scripts: shell compartido, datos del servidor y lógica de la página (se ejecutan en orden) -->
+<%@ include file="WEB-INF/account-state.jspf" %>
 <script src="${pageContext.request.contextPath}/javascript/app.js" defer></script>
 <script src="${pageContext.request.contextPath}/javascript/producer-data.js" defer></script>
 <script src="${pageContext.request.contextPath}/javascript/producer-create.js" defer></script>

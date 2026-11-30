@@ -2,7 +2,9 @@
 <%@ page import="java.sql.Connection,java.sql.SQLException,stagelink.Database,stagelink.Casting,stagelink.Web" %>
 <%
     try (Connection conn = Database.open()) {
-        out.print(Casting.JSON.toJson(Casting.producerState(conn, Web.userId(session))));
+        java.util.Map<String,Object> state = new java.util.LinkedHashMap<>(Casting.producerState(conn, Web.userId(session)));
+        state.put("subscription",stagelink.Accounts.subscription(conn,Web.userId(session)));
+        out.print(Casting.JSON.toJson(state));
     } catch (SQLException error) {
         application.log("No se pudieron actualizar las postulaciones de StageLink.", error);
         response.setStatus(503);

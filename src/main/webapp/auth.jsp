@@ -19,19 +19,22 @@
         try {
             if ("login".equals(action)) {
                 panel = "login";
-                String sql = "SELECT id, nombre, rol, hash_contrasena FROM usuario WHERE correo = ?";
+                String sql = "SELECT id, nombre, rol, hash_contrasena, perfil_actor_json, perfil_productora_json FROM usuario WHERE correo = ?";
                 try (Connection conn = Database.open(); PreparedStatement stmt = conn.prepareStatement(sql)) {
                     stmt.setString(1, email);
                     int id = 0;
                     String name = null;
                     String role = null;
                     String stored = null;
+                    boolean hasAvatar = false;
                     try (ResultSet user = stmt.executeQuery()) {
                         if (user.next()) {
                             id = user.getInt("id");
                             name = user.getString("nombre");
                             role = user.getString("rol");
                             stored = user.getString("hash_contrasena");
+                            String avatar = "producer".equals(role) ? stagelink.Accounts.ProducerProfile.read(user.getString("perfil_productora_json")).avatar() : stagelink.ActorProfile.read(user.getString("perfil_actor_json")).avatar();
+                            hasAvatar = avatar != null && !avatar.isEmpty();
                         }
                     }
                     if (id > 0 && Passwords.matches(password, stored)) {
@@ -49,6 +52,7 @@
                         session.setAttribute("userId", id);
                         session.setAttribute("userRole", role);
                         session.setAttribute("userName", name);
+                        session.setAttribute("hasAvatar", hasAvatar);
                         response.sendRedirect("feed.jsp");
                         return;
                     }
