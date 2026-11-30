@@ -6,7 +6,8 @@ CREATE TABLE IF NOT EXISTS usuario (
     hash_contrasena VARCHAR(255) NOT NULL,
     ciudad VARCHAR(120),
     biografia TEXT,
-    telefono VARCHAR(40)
+    telefono VARCHAR(40),
+    perfil_actor_json MEDIUMTEXT
 ) DEFAULT CHARACTER SET utf8mb4;
 
 CREATE TABLE IF NOT EXISTS audicion (

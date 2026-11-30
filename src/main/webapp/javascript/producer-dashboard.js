@@ -57,6 +57,44 @@
   let statusFilter = "all";
   let dialogCandidateId = null;
   let dialogRating = 0;
+  let refreshing = false;
+  let mutations = 0;
+  let revision = 0;
+  let serverSnapshot = "";
+
+  async function refreshCandidates(manual = false) {
+    if (!$("#producer-server-data") || refreshing || mutations || dialog.open || document.hidden) return;
+    const active = document.activeElement;
+    if (!manual && active?.matches("#managed-audition, [data-status-for]")) return;
+    const button = $("#refresh-candidates");
+    const message = $("#producer-refresh-message");
+    const startedAt = revision;
+    refreshing = true;
+    button.disabled = true;
+    try {
+      const response = await fetch("producer-state.jsp", {
+        credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }
+      });
+      const state = await response.json();
+      if (!response.ok || state.error) throw new Error(state.message || "No se pudieron actualizar las postulaciones.");
+      if (revision !== startedAt || mutations || dialog.open) return;
+      const snapshot = JSON.stringify(state);
+      if (snapshot !== serverSnapshot) {
+        Data.replaceServerState(state);
+        serverSnapshot = snapshot;
+        if (!Data.getAudition(selectedId)) selectedId = pickInitialAudition();
+        renderAll();
+      }
+      message.textContent = manual ? "Postulaciones actualizadas." : "";
+      message.hidden = !manual;
+    } catch (error) {
+      message.textContent = "No se pudieron actualizar las postulaciones. Pulsa Actualizar postulaciones para intentarlo de nuevo.";
+      message.hidden = false;
+    } finally {
+      refreshing = false;
+      button.disabled = false;
+    }
+  }
 
   // ---------------------------------------------------------------------
   // Utilidades
@@ -288,7 +326,9 @@
       ["Edad", candidate.age ? candidate.age + " años" : null],
       ["Estatura", candidate.height],
       ["Género", candidate.gender],
+      ["Rango de representación", candidate.ageRange],
       ["Idiomas", candidate.languages],
+      ["Teléfono", candidate.phone],
       ["Postulación", Data.formatDate(candidate.appliedAt)],
       ["Estado", Data.APPLICATION_STATUS[candidate.status] || candidate.status]
     ].map(([label, value]) => `
@@ -307,6 +347,13 @@
     const stars = [1, 2, 3, 4, 5].map((n) =>
       `<button class="star-button" type="button" data-star="${n}" aria-label="${n} ${n === 1 ? "estrella" : "estrellas"}" aria-pressed="false">★</button>`
     ).join("");
+
+    const history = (candidate.workHistory || []).map(item => `
+      <article class="card panel">
+        <h4>${esc(item.production)}</h4>
+        <p>${[item.company, item.role, item.year].filter(Boolean).map(esc).join(" · ")}</p>
+        <p>${esc(item.description || "")}</p>
+      </article>`).join("");
 
     dialogBody.innerHTML = `
       <div class="cand-detail-head">
@@ -330,6 +377,10 @@
         <h3>Nota del artista</h3>
         <p>${esc(candidate.applicantNote)}</p>
       </div>` : ""}
+      <div class="detail-section" style="margin-top: 16px">
+        <h3>Experiencia en producciones</h3>
+        ${history || '<p class="form-note">Sin experiencia registrada.</p>'}
+      </div>
       <div class="detail-section" style="margin-top: 16px">
         <h3>Materiales enviados</h3>
         <div class="material-chips">${materials || '<span class="form-note">No adjuntó materiales.</span>'}</div>
@@ -366,6 +417,8 @@
     const note = noteField ? noteField.value : "";
     const errorMessage = $("#audition-status-error");
     dialogSave.disabled = true;
+    mutations += 1;
+    revision += 1;
     try {
       await App.postApplication(candidate, { rating: dialogRating, note });
       Data.setCandidateRating(candidate.id, dialogRating);
@@ -377,6 +430,8 @@
       errorMessage.textContent = error.message;
       errorMessage.hidden = false;
     } finally {
+      mutations -= 1;
+      revision += 1;
       dialogSave.disabled = false;
     }
   }
@@ -404,6 +459,8 @@
         const id = statusButton.dataset.auditionStatus;
         const message = document.querySelector("#audition-status-error");
         message.hidden = true;
+        mutations += 1;
+        revision += 1;
         try {
           statusButton.disabled = true;
           if (id.startsWith("db-")) {
@@ -415,6 +472,9 @@
           message.textContent = error.message;
           message.hidden = false;
           statusButton.disabled = false;
+        } finally {
+          mutations -= 1;
+          revision += 1;
         }
       }
     });
@@ -451,6 +511,8 @@
 
       const errorMessage = $("#audition-status-error");
       select.disabled = true;
+      mutations += 1;
+      revision += 1;
       try {
         await App.postApplication(candidate, { status: next });
         Data.setCandidateStatus(id, next);
@@ -461,6 +523,8 @@
         errorMessage.textContent = error.message;
         errorMessage.hidden = false;
       } finally {
+        mutations -= 1;
+        revision += 1;
         select.disabled = false;
       }
     });
@@ -524,6 +588,13 @@
     selectedId = pickInitialAudition();
     bindEvents();
     renderAll();
+    $("#refresh-candidates").addEventListener("click", () => refreshCandidates(true));
+    window.addEventListener("focus", () => refreshCandidates());
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) refreshCandidates();
+    });
+    window.setInterval(() => refreshCandidates(), 15000);
+    refreshCandidates();
   }
 
   init();

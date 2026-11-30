@@ -1,6 +1,6 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ page import="java.sql.*"%>
-<%@ page import="stagelink.Database,stagelink.Web" %>
+<%@ page import="stagelink.Database,stagelink.Web,stagelink.Casting,stagelink.ActorProfile" %>
 <%
     String mensajeFeedback = "";
     String tipoMensaje = "";
@@ -10,47 +10,68 @@
     String ciudad = "";
     String biografia = "";
     String telefono = "";
+    ActorProfile actorProfile = ActorProfile.empty();
+    boolean jsonRequest = "POST".equals(request.getMethod()) && request.getHeader("Accept") != null
+            && request.getHeader("Accept").contains("application/json");
     try (Connection conn = Database.open()) {
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "SELECT nombre, ciudad, biografia, telefono, perfil_actor_json FROM usuario WHERE id = ?")) {
+            stmt.setInt(1, userId);
+            try (ResultSet user = stmt.executeQuery()) {
+                if (!user.next()) throw new SQLException("No se encontró la cuenta del perfil.");
+                nombre = user.getString("nombre");
+                ciudad = user.getString("ciudad");
+                biografia = user.getString("biografia");
+                telefono = user.getString("telefono");
+                actorProfile = ActorProfile.read(user.getString("perfil_actor_json"));
+            }
+        }
         if ("POST".equals(request.getMethod())) {
             String name = Web.field(request, "displayName");
             String city = Web.field(request, "city");
             String bio = Web.field(request, "bio");
             String phone = Web.field(request, "phone");
-            if (name.isEmpty() || name.length() > 80 || city.length() > 120 || phone.length() > 40
-                    || bio.length() > 12_000) {
-                mensajeFeedback = "Revisa el nombre y el tamaño de los datos del perfil.";
-                tipoMensaje = "error";
-            } else {
-                String sql = "UPDATE usuario SET nombre = ?, ciudad = ?, biografia = ?, telefono = ? WHERE id = ?";
+            nombre = name;
+            ciudad = city;
+            biografia = bio;
+            telefono = phone;
+            try {
+                if (name.isEmpty() || name.length() > 80 || city.length() > 120 || phone.length() > 40
+                        || bio.length() > 12_000) {
+                    throw new IllegalArgumentException("Revisa el nombre y el tamaño de los datos del perfil.");
+                }
+                ActorProfile updated = esProductora ? actorProfile : ActorProfile.fromRequest(request, actorProfile);
+                String sql = "UPDATE usuario SET nombre = ?, ciudad = ?, biografia = ?, telefono = ?, "
+                        + "perfil_actor_json = ? WHERE id = ?";
                 try (PreparedStatement stmt = conn.prepareStatement(sql)) {
                     stmt.setString(1, name);
                     stmt.setString(2, city);
                     stmt.setString(3, bio);
                     stmt.setString(4, phone);
-                    stmt.setInt(5, userId);
+                    stmt.setString(5, Casting.JSON.toJson(updated));
+                    stmt.setInt(6, userId);
                     stmt.executeUpdate();
                 }
+                actorProfile = updated;
                 session.setAttribute("userName", name);
                 mensajeFeedback = "Perfil actualizado.";
                 tipoMensaje = "success";
-            }
-        }
-        try (PreparedStatement stmt = conn.prepareStatement(
-                "SELECT nombre, ciudad, biografia, telefono FROM usuario WHERE id = ?")) {
-            stmt.setInt(1, userId);
-            try (ResultSet user = stmt.executeQuery()) {
-                if (user.next()) {
-                    nombre = user.getString("nombre");
-                    ciudad = user.getString("ciudad");
-                    biografia = user.getString("biografia");
-                    telefono = user.getString("telefono");
-                }
+            } catch (IllegalArgumentException error) {
+                mensajeFeedback = error.getMessage();
+                tipoMensaje = "error";
+                response.setStatus(400);
             }
         }
     } catch (SQLException error) {
         application.log("Error en el perfil de StageLink.", error);
         mensajeFeedback = "El perfil no está disponible en este momento.";
         tipoMensaje = "error";
+        response.setStatus(503);
+    }
+    if (jsonRequest) {
+        response.setContentType("application/json; charset=UTF-8");
+        out.print(Casting.JSON.toJson(java.util.Map.of("ok", "success".equals(tipoMensaje), "message", mensajeFeedback)));
+        return;
     }
 %>
 <!doctype html>
@@ -74,6 +95,10 @@
 <script src="${pageContext.request.contextPath}/javascript/app.js" defer></script>
 <script src="${pageContext.request.contextPath}/javascript/producer-data.js" defer></script>
 <script src="${pageContext.request.contextPath}/javascript/producer-profile.js" defer></script>
+<% if (!esProductora) { %>
+<script type="application/json" id="actor-profile-data"><%= Casting.JSON.toJson(actorProfile) %></script>
+<script src="${pageContext.request.contextPath}/javascript/actor-profile.js" defer></script>
+<% } %>
 </head>
 <body data-page="profile" <%= Web.shellAttributes(session) %>>
 	<!-- Enlace de accesibilidad para saltar directamente al contenido principal -->
@@ -125,6 +150,10 @@
 					<form class="card panel" id="profile-form" action="profile.jsp"
 						method="POST">
 						<%= Web.csrfInput(session) %>
+							<% if (!esProductora) { %>
+							<input type="hidden" name="avatar" value="<%= Web.html(actorProfile.avatar()) %>">
+							<input type="hidden" name="workHistoryJson" value="<%= Web.html(Casting.JSON.toJson(actorProfile.workHistory())) %>">
+							<% } %>
 
 						<!-- Tipo de cuenta (Informativo / Bloqueado) -->
 						<section id="tipo-cuenta" aria-labelledby="role-section-title">
@@ -173,22 +202,22 @@
 								artística</h2>
 							<div class="form-grid">
 								<label class="field"><span class="field-label">Fecha
-										de nacimiento</span><input class="input" type="date" name="birthdate"></label>
+										de nacimiento</span><input class="input" type="date" name="birthdate" value="<%= Web.html(actorProfile.birthdate()) %>"></label>
 								<label class="field"><span class="field-label">Género
 										para requisitos de casting</span><select class="select" name="gender"><option
 											value="">Prefiero no indicarlo</option>
-										<option>Femenino</option>
-										<option>Masculino</option>
-										<option>No binario</option></select></label> <label class="field"><span
+										<option <%= "Femenino".equals(actorProfile.gender()) ? "selected" : "" %>>Femenino</option>
+										<option <%= "Masculino".equals(actorProfile.gender()) ? "selected" : "" %>>Masculino</option>
+										<option <%= "No binario".equals(actorProfile.gender()) ? "selected" : "" %>>No binario</option></select></label> <label class="field"><span
 									class="field-label">Estatura</span><input class="input"
-									name="height" placeholder="Ej. 165 cm"></label> <label
+									name="height" value="<%= Web.html(actorProfile.height()) %>" maxlength="40" placeholder="Ej. 165 cm"></label> <label
 									class="field"><span class="field-label">Rango de
 										representación</span><input class="input" name="ageRange"
-									placeholder="Ej. 18–28 años"></label> <label class="field"><span
+									value="<%= Web.html(actorProfile.ageRange()) %>" maxlength="100" placeholder="Ej. 18–28 años"></label> <label class="field"><span
 									class="field-label">Idiomas</span><input class="input"
-									name="languages"></label> <label class="field span-2"><span
+									name="languages" value="<%= Web.html(actorProfile.languages()) %>" maxlength="500"></label> <label class="field span-2"><span
 									class="field-label">Habilidades</span><input class="input"
-									name="skills" placeholder="Actuación, canto, danza…"></label>
+									name="skills" value="<%= Web.html(actorProfile.skills()) %>" maxlength="2000" placeholder="Actuación, canto, danza…"></label>
 							</div>
 
 							<!-- Historial de experiencia -->
@@ -250,7 +279,7 @@
 
 						<!-- Botones de acción del formulario -->
 						<div class="form-actions">
-							<button class="button danger small" id="reset-demo" type="button">Restablecer
+							<button class="button danger small" id="reset-demo" type="button" <%= esProductora ? "" : "hidden" %>>Restablecer
 								demo</button>
 							<button class="button" type="submit">Guardar cambios</button>
 						</div>

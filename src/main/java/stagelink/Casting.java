@@ -282,7 +282,7 @@ public final class Casting {
 
     private static List<Map<String, Object>> candidates(Connection conn, int producerId) throws SQLException {
         List<Map<String, Object>> candidates = new ArrayList<>();
-        String sql = "SELECT p.*, u.nombre, u.ciudad, u.biografia, u.telefono FROM postulacion p "
+        String sql = "SELECT p.*, u.nombre, u.ciudad, u.biografia, u.telefono, u.perfil_actor_json FROM postulacion p "
                 + "JOIN audicion a ON a.id = p.audicion_id JOIN usuario u ON u.id = p.actor_id "
                 + "WHERE a.productora_id = ? ORDER BY p.id DESC";
         try (PreparedStatement query = conn.prepareStatement(sql)) {
@@ -298,6 +298,14 @@ public final class Casting {
                     item.put("city", row.getString("ciudad"));
                     item.put("bio", row.getString("biografia"));
                     item.put("phone", row.getString("telefono"));
+                    ActorProfile profile = ActorProfile.read(row.getString("perfil_actor_json"));
+                    item.put("age", profile.age());
+                    item.put("height", profile.height());
+                    item.put("gender", profile.gender());
+                    item.put("ageRange", profile.ageRange());
+                    item.put("languages", profile.languages());
+                    item.put("skills", profile.skillList());
+                    item.put("workHistory", profile.workHistory());
                     item.put("appliedAt", row.getString("fecha"));
                     item.put("status", row.getString("estado"));
                     item.put("rating", row.getInt("calificacion"));

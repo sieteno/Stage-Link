@@ -18,7 +18,8 @@ public class SessionFilter implements Filter {
             "/dashboard.jsp", "/profile.jsp", "/portfolio.jsp", "/notifications.jsp", "/reset-password.jsp",
             "/procesarPostulacion.jsp");
     private static final Set<String> PRODUCER_PAGES = Set.of(
-            "/create-audition.jsp", "/edit-audition.jsp", "/subscription.jsp", "/actualizarPostulacion.jsp");
+            "/create-audition.jsp", "/edit-audition.jsp", "/subscription.jsp", "/actualizarPostulacion.jsp",
+            "/producer-state.jsp");
 
     @Override
     public void doFilter(ServletRequest rawRequest, ServletResponse rawResponse, FilterChain chain)

@@ -24,6 +24,21 @@
     });
   }
 
+  function replaceServerState(state) {
+    if (!serverData || state.error || !Array.isArray(state.auditions) || !Array.isArray(state.candidates)) {
+      throw new Error("No se pudieron leer las postulaciones del servidor.");
+    }
+    state.auditions.forEach(item => {
+      const previous = serverData.auditions.find(entry => entry.id === item.id);
+      if (!item.rolesStored && previous?.roles?.length) {
+        item.roles = previous.roles;
+        item.materials = previous.materials || [];
+      }
+    });
+    serverData.auditions = state.auditions;
+    serverData.candidates = state.candidates;
+  }
+
   // ---------------------------------------------------------------------
   // Catálogos y etiquetas
   // ---------------------------------------------------------------------
@@ -478,6 +493,7 @@
     formatDate,
     formatPrice,
     parseRequirements,
+    replaceServerState,
     resetDemo
   };
 })();

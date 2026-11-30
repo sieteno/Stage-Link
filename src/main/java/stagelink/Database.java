@@ -76,6 +76,7 @@ public final class Database {
             ensureColumn(connection, statement, "audicion", "materiales_json", "TEXT NULL");
             ensureColumn(connection, statement, "portafolio", "usuario_id", "INT NULL");
             ensureColumn(connection, statement, "notificacion", "usuario_id", "INT NULL");
+            ensureColumn(connection, statement, "usuario", "perfil_actor_json", "MEDIUMTEXT NULL");
             widenPasswordColumn(connection, statement);
             initialized = true;
         } catch (IOException error) {

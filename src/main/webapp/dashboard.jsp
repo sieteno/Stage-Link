@@ -102,8 +102,10 @@
 							<p>Revisa perfiles, califica candidatos y registra notas
 								privadas en un solo lugar.</p>
 						</div>
-						<a class="button" id="new-audition-link" href="create-audition.jsp">Nueva
-							convocatoria</a>
+						<div class="form-actions" style="margin: 0">
+							<button class="button secondary" id="refresh-candidates" type="button">Actualizar postulaciones</button>
+							<a class="button" id="new-audition-link" href="create-audition.jsp">Nueva convocatoria</a>
+						</div>
 					</div>
 
 					<!-- Aviso si la productora aún no tiene suscripción activa (lo gestiona producer-dashboard.js) -->
@@ -111,6 +113,7 @@
 						style="margin-bottom: 20px" hidden></div>
 
 					<p class="auth-message" id="audition-status-error" data-type="error" role="alert" hidden></p>
+					<p class="form-note" id="producer-refresh-message" role="status" hidden></p>
 
 				<div class="dashboard-grid">
 						<!-- Columna izquierda: Listado de convocatorias creadas por la productora -->
