@@ -42,6 +42,14 @@ public final class Web {
         return "producer".equals(session.getAttribute("userRole"));
     }
 
+    public static boolean guest(HttpSession session) {
+        return userId(session) == 0;
+    }
+
+    public static String role(HttpSession session) {
+        return guest(session) ? "guest" : producer(session) ? "producer" : "actor";
+    }
+
     public static java.time.LocalDate today() {
         return java.time.LocalDate.now(java.time.ZoneId.of("America/Panama"));
     }
@@ -52,7 +60,7 @@ public final class Web {
 
     public static String shellAttributes(HttpSession session) {
         return "data-session-user=\"" + userId(session) + "\" data-session-role=\""
-                + (producer(session) ? "producer" : "actor") + "\" data-session-name=\""
+                + role(session) + "\" data-session-name=\""
                 + html(session.getAttribute("userName")) + "\" data-session-avatar=\""
                 + (Boolean.TRUE.equals(session.getAttribute("hasAvatar")) ? "avatar" : "") + "\" data-csrf=\"" + csrf(session) + "\"";
     }

@@ -93,6 +93,12 @@
 					</button>
 				</div>
 
+                <a class="entry-role guest-entry" id="guest-entry" href="shows.jsp" style="margin-top:12px">
+                  <span class="entry-role-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M9 5v14M14 9h3M14 13h3"></path></svg></span>
+                  <span class="entry-role-copy"><strong>Entrar como invitado</strong><span>Ver obras y comprar entradas sin crear una cuenta.</span></span>
+                  <span aria-hidden="true">→</span>
+                </a>
+
 				<!-- Botón alternativo para reanudar sesión previa -->
 				<a class="button secondary" id="resume-session" href="${pageContext.request.contextPath}/feed.jsp"
 					<%= Web.userId(session) > 0 ? "" : "hidden" %> style="width: 100%; margin-top: 14px">Continuar como <%= Web.html(session.getAttribute("userName")) %></a>

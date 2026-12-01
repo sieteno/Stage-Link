@@ -29,7 +29,7 @@ public final class Notifications {
             try (ResultSet row = query.executeQuery()) {
                 while (row.next()) {
                     String link = row.getString("enlace");
-                    if (link == null || !link.matches("(dashboard|audition|subscription)\\.jsp(\\?[A-Za-z0-9=&_-]+)?")) link = "dashboard.jsp";
+                    if (link == null || !link.matches("(dashboard|audition|subscription|show-sales)\\.jsp(\\?[A-Za-z0-9=&_-]+)?")) link = "dashboard.jsp";
                     items.add(new Item(row.getInt("id"), row.getString("mensaje"), row.getString("fecha"), row.getBoolean("leida"), link));
                 }
             }

@@ -12,17 +12,29 @@
     create: ["Crear convocatoria", "Publicación guiada"],
     dashboard: ["Gestión", "Seguimiento"],
     subscription: ["Suscripción", "Plan de productora"],
-    edit: ["Editar convocatoria", "Gestión de convocatorias"]
+    edit: ["Editar convocatoria", "Gestión de convocatorias"],
+    shows: ["Cartelera", "Obras y funciones"],
+    show: ["Función", "Entradas"],
+    checkout: ["Comprar entradas", "Pago de prueba"],
+    receipt: ["Tus entradas", "Compra confirmada"],
+    "my-tickets": ["Mis entradas", "Compras y comprobantes"],
+    "manage-shows": ["Mis obras", "Taquilla de la productora"],
+    "edit-show": ["Editar función", "Taquilla de la productora"],
+    "show-sales": ["Ventas de entradas", "Taquilla de la productora"],
+    "check-ticket": ["Control de acceso", "Validación de entradas"]
   };
 
   // Páginas secundarias -> ítem del menú que debe verse como "activo"
   const NAV_PARENT = {
     audition: "feed",
     subscription: "create",
-    edit: "dashboard"
+    edit: "dashboard",
+    show: "shows", checkout: "shows", receipt: "my-tickets",
+    "edit-show": "manage-shows", "show-sales": "manage-shows"
   };
 
   function getRole() {
+    if (!session.sessionUser || session.sessionUser === "0" || session.sessionRole === "guest") return "guest";
     return session.sessionRole === "producer" ? "producer" : "actor";
   }
 
@@ -31,7 +43,7 @@
   }
 
   function getProfile() {
-    const profile = { displayName: session.sessionName || "Invitado", avatar: session.sessionAvatar || "" };
+    const profile = { displayName: getRole() === "guest" ? "Invitado" : session.sessionName || "Invitado", avatar: getRole() === "guest" ? "" : session.sessionAvatar || "" };
     return profile;
   }
 
@@ -111,7 +123,24 @@
   }
 
   // TODAS LAS RUTAS ACTUALIZADAS A .jsp
-  function navItems(role) {
+  const TICKET_PAGES = new Set(["shows","show","checkout","receipt","my-tickets","manage-shows","edit-show","show-sales","check-ticket"]);
+  function navItems(role, page) {
+    if (role === "guest" || TICKET_PAGES.has(page)) {
+      if (role === "producer") return [
+        ["manage-shows","my-shows.jsp","Mis obras","building"],
+        ["shows","shows.jsp","Cartelera","masks"],
+        ["my-tickets","my-tickets.jsp","Mis entradas","inbox"],
+        ["check-ticket","check-ticket.jsp","Acceso","users"],
+        ["dashboard","dashboard.jsp","Audiciones","calendar"]
+      ];
+      const items = [
+        ["shows","shows.jsp","Cartelera","masks"],
+        ["my-tickets","my-tickets.jsp","Mis entradas","inbox"],
+        ["feed","feed.jsp","Audiciones","search"]
+      ];
+      if (role !== "guest") items.push(["profile","profile.jsp","Perfil","user"]);
+      return items;
+    }
     if (role === "producer") {
       return [
         ["feed", "feed.jsp", "Convocatorias", "masks"],
@@ -143,7 +172,8 @@
   function initShell(page) {
     const role = getRole();
     const profile = getProfile();
-    const items = navItems(role);
+    const items = navItems(role, page);
+    const roleLabel = role === "producer" ? "Productora" : role === "guest" ? "Invitado" : "Artista";
     const sidebar = document.querySelector("#sidebar");
     const topbar = document.querySelector("#topbar");
     const mobileNav = document.querySelector("#mobile-nav");
@@ -151,14 +181,16 @@
 
     if (sidebar) {
       sidebar.innerHTML = `
-        <a class="brand" href="feed.jsp" aria-label="StageLink Auditions, inicio">
+        <a class="brand" href="${role === "guest" ? "shows.jsp" : "feed.jsp"}" aria-label="StageLink Auditions, inicio">
           <span class="brand-mark">SL</span>
           <span>StageLink<small>Auditions</small></span>
         </a>
         <nav class="side-nav" aria-label="Navegación principal">${renderNavLinks(items, page)}</nav>
-        <a class="side-profile" href="profile.jsp">
+        ${role !== "guest" && !TICKET_PAGES.has(page) ? `<nav class="side-nav" aria-label="Entradas" style="border-top:1px solid var(--line);padding-top:12px">
+          ${renderNavLinks(role === "producer" ? [["manage-shows","my-shows.jsp","Mis obras y entradas","building"],["shows","shows.jsp","Cartelera","calendar"]] : [["shows","shows.jsp","Cartelera y entradas","calendar"],["my-tickets","my-tickets.jsp","Mis entradas","inbox"]],page)}</nav>` : ""}
+        <a class="side-profile" href="${role === "guest" ? "my-tickets.jsp" : "profile.jsp"}">
           ${avatarMarkup(profile)}
-          <span class="side-profile-copy"><strong>${escapeHtml(profile.displayName)}</strong><span>${role === "producer" ? "Productora / compañía" : "Artista"}</span></span>
+          <span class="side-profile-copy"><strong>${escapeHtml(profile.displayName)}</strong><span>${roleLabel}</span></span>
         </a>`;
     }
 
@@ -169,6 +201,7 @@
           <h2 class="topbar-title">${escapeHtml(pageMeta[0])}</h2>
         </div>
         <div class="heading-actions">
+          ${role !== "guest" ? `<a class="text-button" href="${role === "producer" ? "my-shows.jsp" : "shows.jsp"}">Entradas</a>` : ""}
           ${session.sessionUser && session.sessionUser !== "0"
             ? `<form action="auth.jsp" method="POST">
                 <input type="hidden" name="accion" value="logout">
@@ -177,7 +210,7 @@
               </form>`
             : '<a class="text-button" href="auth.jsp">Iniciar sesión</a>'}
           <span class="role-chip" aria-label="Tipo de cuenta actual">
-            <span class="dot"></span><span>${role === "producer" ? "Productora" : "Artista"}</span>
+            <span class="dot"></span><span>${roleLabel}</span>
           </span>
         </div>`;
     }

@@ -12,14 +12,15 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 
-@WebFilter(urlPatterns = {"*.jsp", "/portfolio-action", "/material", "/avatar"})
+@WebFilter(urlPatterns = {"*.jsp", "/portfolio-action", "/material", "/avatar", "/ticket-download", "/ticket-qr"})
 public class SessionFilter implements Filter {
     private static final Set<String> ACCOUNT_PAGES = Set.of(
             "/dashboard.jsp", "/profile.jsp", "/portfolio.jsp", "/notifications.jsp", "/reset-password.jsp",
             "/procesarPostulacion.jsp", "/actor-state.jsp", "/saved-audition.jsp", "/portfolio-action", "/material", "/avatar");
     private static final Set<String> PRODUCER_PAGES = Set.of(
             "/create-audition.jsp", "/edit-audition.jsp", "/subscription.jsp", "/actualizarPostulacion.jsp",
-            "/producer-state.jsp", "/account-state.jsp");
+            "/producer-state.jsp", "/account-state.jsp", "/my-shows.jsp", "/edit-show.jsp", "/show-action.jsp",
+            "/show-sales.jsp", "/check-ticket.jsp");
 
     @Override
     public void doFilter(ServletRequest rawRequest, ServletResponse rawResponse, FilterChain chain)
@@ -30,6 +31,7 @@ public class SessionFilter implements Filter {
         response.setHeader("Cache-Control", "no-store");
 
         HttpSession session = request.getSession();
+        if (Web.guest(session)) session.setAttribute("userRole","guest");
         boolean post = "POST".equals(request.getMethod());
         String path = request.getServletPath();
         if (Web.userId(session) == 0 && (ACCOUNT_PAGES.contains(path) || PRODUCER_PAGES.contains(path))) {

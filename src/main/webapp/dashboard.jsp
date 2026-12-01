@@ -113,6 +113,7 @@
 						</div>
 						<div class="form-actions" style="margin: 0">
 							<button class="button secondary" id="refresh-candidates" type="button">Actualizar postulaciones</button>
+							<a class="button secondary" href="my-shows.jsp">Mis obras y entradas</a>
 							<a class="button" id="new-audition-link" href="create-audition.jsp">Nueva convocatoria</a>
 						</div>
 					</div>
