@@ -28,4 +28,10 @@ function password_matches(?string $supplied, ?string $stored): bool {
         return hash_equals($stored, $supplied);
     }
     $parts = explode('$', substr($stored, strlen(PW_PREFIX)));
-    if
+    if (count($parts) !== 2) return false;
+    $salt = b64url_decode($parts[0]);
+    $expected = b64url_decode($parts[1]);
+    if ($salt === false || $expected === false) return false;
+    $actual = hash_pbkdf2('sha256', $supplied, $salt, PW_ITERATIONS, 32, true);
+    return hash_equals($expected, $actual);
+}
