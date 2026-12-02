@@ -395,7 +395,8 @@ svg {
   padding: clamp(20px, 3vw, 30px);
 }
 
-.button {
+.button,
+button.text-button {
   min-height: 44px;
   padding: 10px 16px;
   display: inline-flex;
@@ -412,16 +413,19 @@ svg {
   transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
 }
 
-.button:hover {
+.button:hover,
+button.text-button:hover {
   transform: translateY(-1px);
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.14);
 }
 
-.button:active {
+.button:active,
+button.text-button:active {
   transform: translateY(0);
 }
 
-.button.secondary {
+.button.secondary,
+button.text-button {
   background: var(--paper);
   color: var(--ink);
 }
@@ -437,10 +441,16 @@ svg {
   background: var(--danger);
 }
 
-.button.small {
+.button.small,
+button.text-button {
   min-height: 36px;
   padding: 8px 12px;
   font-size: 0.82rem;
+}
+
+button.text-button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .button.icon-only {
@@ -449,7 +459,9 @@ svg {
 }
 
 .button[disabled],
-.button[aria-disabled="true"] {
+.button[aria-disabled="true"],
+button.text-button[disabled],
+button.text-button[aria-disabled="true"] {
   cursor: not-allowed;
   opacity: 0.45;
   transform: none;
@@ -1900,7 +1912,8 @@ legend {
   }
 
   .dialog-actions .button,
-  .form-actions .button {
+  .form-actions .button,
+  .form-actions button.text-button {
     width: 100%;
   }
 }
