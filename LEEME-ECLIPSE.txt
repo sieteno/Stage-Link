@@ -1,0 +1,129 @@
+STAGE-LINK: CORRECCIÓN DEL PROYECTO LOCAL EN ECLIPSE
+
+Diagnóstico del registro recibido
+--------------------------------
+1. "Falta MYSQLPASSWORD en el servidor."
+   La aplicación no encuentra MYSQLPASSWORD en el proceso que ejecuta Tomcat.
+   Esto es independiente de los errores al compilar las JSP.
+
+2. "ProducerProfile cannot be resolved or is not a field"
+   y "ClassNotFoundException: org.apache.jsp.feed_jsp".
+   Hay problemas de compilación o publicación en el Tomcat local.
+
+La revisión del repositorio encontró estas inconsistencias:
+- pom.xml requiere Java 17.
+- .classpath y el compilador de Eclipse estaban configurados con Java 8.
+- La faceta Java estaba configurada con 21.
+- Había una dependencia MySQL con una ruta absoluta de Windows.
+- La configuración de publicación apuntaba a build/classes, aunque las
+  clases del proyecto se generan en target/classes.
+- No se declaraba src/main/resources en el ensamblado WTP.
+- El proyecto no declaraba la naturaleza ni el constructor de Maven.
+
+El ZIP alinea los ajustes con Java 17 y Maven, elimina la referencia
+absoluta al JAR de MySQL y corrige la publicación de clases y recursos.
+No contiene contraseñas ni cambia la lógica de la aplicación.
+
+A. Aplicar los archivos de configuración
+---------------------------------------
+1. Detener Tomcat desde la pestaña Servers de Eclipse.
+
+2. Guardar los cambios locales pendientes y cerrar Eclipse.
+
+3. Descomprimir el ZIP sobre la raíz del proyecto Stage-Link, donde está
+   pom.xml. Reemplazar .classpath, .project y los tres archivos incluidos
+   de .settings. Conservar el resto de .settings y todos los archivos
+   de código de su proyecto.
+
+4. Abrir Eclipse. Si el proyecto ya está importado, seleccionarlo y
+   presionar F5 para actualizar. Si no aparece la opción Maven del paso 6,
+   importarlo mediante File -> Import -> Maven -> Existing Maven Projects,
+   seleccionando la carpeta que contiene pom.xml.
+
+5. En Window -> Preferences -> Java -> Installed JREs, comprobar que
+   existe un JDK compatible con Java 17. Si usa JDK 21, asignarlo como
+   implementación compatible de JavaSE-17 en Execution Environments.
+   En Project -> Properties -> Java Compiler, verificar nivel 17.
+   En Project Facets, Java debe indicar 17 y Dynamic Web Module, 4.0.
+   El servidor de este proyecto debe ser Tomcat 9.
+
+6. Clic derecho en Stage-Link -> Maven -> Update Project.
+   Seleccionar Stage-Link y marcar Force Update of Snapshots/Releases.
+   Esperar a que termine la descarga de dependencias.
+
+7. Ejecutar Project -> Clean y seleccionar Stage-Link.
+   Comprobar en Problems que no queden errores de compilación.
+   Resolver los errores rojos antes de volver a publicar.
+
+B. Configurar MySQL para el Tomcat LOCAL
+--------------------------------------
+1. En Servers, hacer doble clic en el servidor Tomcat.
+2. Pulsar Open launch configuration.
+3. Abrir la pestaña Environment.
+4. Agregar o revisar estas variables, respetando los nombres:
+
+   MYSQLHOST      = host público de MySQL en Railway
+   MYSQLPORT      = puerto público del proxy TCP de MySQL
+   MYSQLDATABASE  = nombre real de la base
+   MYSQLUSER      = usuario de esa base
+   MYSQLPASSWORD  = contraseña real de esa base
+
+5. Mantener Append environment to native environment seleccionado.
+6. Pulsar Apply y guardar.
+
+Los datos de conexión pública se consultan en el servicio MySQL de
+Railway. MYSQL_PUBLIC_URL contiene el host, puerto, usuario y base
+correspondientes cuando está configurado el acceso público.
+
+La dirección privada que termina en .railway.internal pertenece a la red
+interna de Railway. Desde una computadora local debe utilizarse la
+conexión pública y su puerto correspondiente.
+
+IMPORTANTE: si ya está definida JDBC_URL en el proceso de Tomcat,
+Database.java la usa con prioridad sobre MYSQLHOST/MYSQLPORT/MYSQLDATABASE.
+Si está desactualizada, corregirla o quitarla de la configuración local
+para que se utilicen las cinco variables indicadas. MYSQLUSER y
+MYSQLPASSWORD siguen siendo necesarios aunque se use JDBC_URL.
+
+Reiniciar Tomcat después de cambiar las variables. Guardarlas en un
+archivo del proyecto no hace que System.getenv() las lea automáticamente.
+
+C. Limpiar y volver a publicar
+-----------------------------
+Con Tomcat detenido:
+1. En Servers, clic derecho en Tomcat -> Clean.
+2. Si aparece Clean Tomcat Work Directory, ejecutarlo también.
+3. Publicar de nuevo el proyecto con Publish.
+4. Iniciar Tomcat y abrir http://localhost:8080/Stage-Link/.
+5. Revisar inicio, acceso de artista/productora y cartelera.
+
+Si la interfaz de Eclipse no ofrece la limpieza del directorio de trabajo,
+se puede quitar Stage-Link del servidor y volverlo a agregar mediante
+Add and Remove, después de recompilar el proyecto.
+
+No hay que crear manualmente feed_jsp.java ni feed_jsp.class: Tomcat
+genera esas clases a partir de feed.jsp. Si vuelve a fallar, revisar el
+primer error de compilación o "Caused by" de la consola, no solo la última
+excepción ClassNotFoundException.
+
+Si reaparece el error ProducerProfile, comprobar que la publicación en
+WEB-INF/classes/stagelink incluye Accounts.class y
+Accounts$ProducerProfile.class, compiladas a partir de la misma versión.
+
+Qué se ha verificado
+--------------------
+Se validó el formato XML de los archivos y la concordancia de Java 17
+con pom.xml, las carpetas de código, Maven y la publicación de schema.sql.
+Estos archivos no configuran la contraseña automáticamente. La conexión
+y el resultado final requieren aplicar los pasos y reiniciar el Tomcat
+de su computadora.
+
+La corrección corresponde a la ejecución local de Java/JSP. La integración
+de PHP es una tarea adicional.
+
+Referencias
+-----------
+https://help.eclipse.org/latest/topic/org.eclipse.jdt.doc.user/tasks/tasks-java-local-configuration.htm
+https://wiki.eclipse.org/WTP_Tomcat_FAQ
+https://tomcat.apache.org/tomcat-9.0-doc/jasper-howto.html
+https://docs.railway.com/databases/mysql
