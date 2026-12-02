@@ -27,11 +27,14 @@ COPY deploy/start.sh /opt/stagelink/start.sh
 RUN printf 'Listen 127.0.0.1:9001\n' > /etc/apache2/ports.conf \
     && printf 'ServerName localhost\n' > /etc/apache2/conf-available/stagelink-server.conf \
     && a2enconf stagelink-server \
+    && a2dismod -f mpm_event mpm_worker \
+    && a2enmod mpm_prefork \
     && a2dismod -f status autoindex \
     && chmod +x /opt/stagelink/start.sh \
     && bash -n /opt/stagelink/start.sh \
     && find /opt/stagelink/php -name '*.php' -exec php -l '{}' \; \
-    && apache2ctl configtest
+    && apache2ctl -t -D FOREGROUND \
+    && test "$(apache2ctl -M -D FOREGROUND | awk '$1 ~ /^mpm_/ {print $1}')" = mpm_prefork_module
 EXPOSE 8080
 ENTRYPOINT ["/usr/bin/tini", "-g", "--"]
 CMD ["/bin/bash", "/opt/stagelink/start.sh"]

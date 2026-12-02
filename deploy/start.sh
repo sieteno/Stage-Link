@@ -19,6 +19,16 @@ trap cleanup EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 
+# PHP usa prefork. Se normaliza también en el arranque del contenedor.
+a2dismod -f mpm_event mpm_worker >/dev/null
+a2enmod mpm_prefork >/dev/null
+apache2ctl -t -D FOREGROUND
+active_mpm="$(apache2ctl -M -D FOREGROUND | awk '$1 ~ /^mpm_/ {print $1}')"
+if [ "$active_mpm" != mpm_prefork_module ]; then
+    echo "StageLink: Apache debe cargar únicamente mpm_prefork." >&2
+    exit 1
+fi
+
 apache2-foreground &
 php_pid=$!
 ready=0
