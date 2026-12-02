@@ -1,6 +1,6 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ page import="java.sql.*"%>
-<%@ page import="stagelink.Database,stagelink.Passwords,stagelink.Web" %>
+<%@ page import="stagelink.Authentication,stagelink.Passwords,stagelink.Web" %>
 <%
     String mensajeFeedback = "";
     String tipoMensaje = "";
@@ -19,43 +19,16 @@
         try {
             if ("login".equals(action)) {
                 panel = "login";
-                String sql = "SELECT id, nombre, rol, hash_contrasena, perfil_actor_json, perfil_productora_json FROM usuario WHERE correo = ?";
-                try (Connection conn = Database.open(); PreparedStatement stmt = conn.prepareStatement(sql)) {
-                    stmt.setString(1, email);
-                    int id = 0;
-                    String name = null;
-                    String role = null;
-                    String stored = null;
-                    boolean hasAvatar = false;
-                    try (ResultSet user = stmt.executeQuery()) {
-                        if (user.next()) {
-                            id = user.getInt("id");
-                            name = user.getString("nombre");
-                            role = user.getString("rol");
-                            stored = user.getString("hash_contrasena");
-                            String avatar = "producer".equals(role) ? stagelink.Accounts.ProducerProfile.read(user.getString("perfil_productora_json")).avatar() : stagelink.ActorProfile.read(user.getString("perfil_actor_json")).avatar();
-                            hasAvatar = avatar != null && !avatar.isEmpty();
-                        }
-                    }
-                    if (id > 0 && Passwords.matches(password, stored)) {
-                        if (Passwords.isLegacy(stored)) {
-                            try (PreparedStatement upgrade = conn.prepareStatement(
-                                    "UPDATE usuario SET hash_contrasena = ? WHERE id = ? AND hash_contrasena = ?")) {
-                                upgrade.setString(1, Passwords.hash(password));
-                                upgrade.setInt(2, id);
-                                upgrade.setString(3, stored);
-                                upgrade.executeUpdate();
-                            }
-                        }
-                        request.changeSessionId();
-                        session.removeAttribute("csrf");
-                        session.setAttribute("userId", id);
-                        session.setAttribute("userRole", role);
-                        session.setAttribute("userName", name);
-                        session.setAttribute("hasAvatar", hasAvatar);
-                        response.sendRedirect("feed.jsp");
-                        return;
-                    }
+                Authentication.User user = Authentication.login(email, password);
+                if (user != null) {
+                    request.changeSessionId();
+                    session.removeAttribute("csrf");
+                    session.setAttribute("userId", user.id());
+                    session.setAttribute("userRole", user.role());
+                    session.setAttribute("userName", user.name());
+                    session.setAttribute("hasAvatar", user.hasAvatar());
+                    response.sendRedirect("feed.jsp");
+                    return;
                 }
                 mensajeFeedback = "El correo o la contraseña no son correctos.";
                 tipoMensaje = "error";
@@ -75,14 +48,7 @@
                     mensajeFeedback = "Las contraseñas deben coincidir y tener entre 8 y 128 caracteres.";
                     tipoMensaje = "error";
                 } else {
-                    String sql = "INSERT INTO usuario (nombre, rol, correo, hash_contrasena) VALUES (?, ?, ?, ?)";
-                    try (Connection conn = Database.open(); PreparedStatement stmt = conn.prepareStatement(sql)) {
-                        stmt.setString(1, name);
-                        stmt.setString(2, role);
-                        stmt.setString(3, email);
-                        stmt.setString(4, Passwords.hash(password));
-                        stmt.executeUpdate();
-                    }
+                    Authentication.register(name, role, email, password);
                     panel = "login";
                     mensajeFeedback = "Cuenta creada con éxito. Ya puedes iniciar sesión.";
                     tipoMensaje = "success";
