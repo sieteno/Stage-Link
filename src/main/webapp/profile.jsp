@@ -223,9 +223,9 @@
 										representación</span><input class="input" name="ageRange"
 									value="<%= Web.html(actorProfile.ageRange()) %>" maxlength="100" placeholder="Ej. 18–28 años"></label> <label class="field"><span
 									class="field-label">Idiomas</span><input class="input"
-									name="languages" value="<%= Web.html(actorProfile.languages()) %>" maxlength="500"></label> <label class="field span-2"><span
+									name="languages" value="<%= Web.html(actorProfile.languages()) %>" maxlength="500" placeholder="Ej. Español, inglés"><span class="field-hint">Sepáralos por comas. Se usan para comprobar los idiomas obligatorios de cada rol.</span></label> <label class="field span-2"><span
 									class="field-label">Habilidades</span><input class="input"
-									name="skills" value="<%= Web.html(actorProfile.skills()) %>" maxlength="2000" placeholder="Actuación, canto, danza…"></label>
+									name="skills" value="<%= Web.html(actorProfile.skills()) %>" maxlength="2000" placeholder="Actuación, canto, danza…"><span class="field-hint">Sepáralas por comas. Registra tus habilidades para comprobar los requisitos obligatorios del rol.</span></label>
 							</div>
 
 							<!-- Historial de experiencia -->

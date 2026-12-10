@@ -1,9 +1,10 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ page import="stagelink.Casting,stagelink.Database,stagelink.Web,java.sql.*,java.util.*" %>
+<%@ page import="stagelink.Casting,stagelink.Database,stagelink.Web,stagelink.ActorProfile,stagelink.ApplicationRequirements,java.sql.*,java.util.*" %>
 <%
     Casting.Audition audition = null;
     List<Casting.Material> portfolio = List.of();
     Set<String> applied = Set.of();
+    Map<String,List<String>> requirementFailures = new HashMap<>();
     String loadError = "";
     int userId = Web.userId(session);
     boolean isSaved = false;
@@ -16,6 +17,10 @@
             if (audition != null && actor) {
                 portfolio = Casting.portfolio(conn, userId);
                 applied = Casting.appliedRoles(conn, id, userId);
+                ActorProfile profile = Casting.applicantProfile(conn, userId);
+                for (Casting.Role role : audition.roles()) {
+                    requirementFailures.put(role.id(), ApplicationRequirements.missing(role, profile));
+                }
             }
         }
         if (audition == null) {
@@ -25,6 +30,9 @@
     } catch (NumberFormatException error) {
         response.setStatus(404);
         loadError = "No encontramos esta convocatoria.";
+    } catch (IllegalArgumentException error) {
+        response.setStatus(403);
+        loadError = error.getMessage();
     } catch (SQLException error) {
         application.log("No se pudo cargar la convocatoria.", error);
         response.setStatus(503);
@@ -39,7 +47,7 @@
     boolean hasAvailableRole = false;
     if (audition != null) {
         for (Casting.Role role : audition.roles()) {
-            if (!applied.contains(role.id())) hasAvailableRole = true;
+            if (!applied.contains(role.id()) && requirementFailures.getOrDefault(role.id(), List.of()).isEmpty()) hasAvailableRole = true;
         }
     }
 %>
@@ -115,7 +123,8 @@
               <p>La productora todavía no ha publicado los roles de esta convocatoria.</p>
 <% } %>
               <div class="roles-grid">
-<% for (Casting.Role role : audition.roles()) { %>
+<% for (Casting.Role role : audition.roles()) {
+    List<String> missing = requirementFailures.getOrDefault(role.id(), List.of()); %>
                 <article class="card panel">
                   <h3><%= Web.html(role.name()) %></h3>
                   <div class="badge-row">
@@ -129,10 +138,20 @@
                   <p style="margin-top:12px; white-space:pre-line"><%= Web.html(role.description()) %></p>
 <% } if (role.requirement() != null && !role.requirement().isBlank()) { %>
                   <p style="margin-top:12px; white-space:pre-line"><strong>Requisitos del rol</strong><br><%= Web.html(role.requirement()) %></p>
+<% } if (!ApplicationRequirements.names(role.requiredLanguages()).isEmpty()) { %>
+                  <p class="form-note" style="margin-top:12px"><strong>Idiomas obligatorios:</strong> <%= Web.html(String.join(", ", ApplicationRequirements.names(role.requiredLanguages()))) %></p>
+<% } if (!ApplicationRequirements.names(role.requiredSkills()).isEmpty()) { %>
+                  <p class="form-note"><strong>Habilidades obligatorias:</strong> <%= Web.html(String.join(", ", ApplicationRequirements.names(role.requiredSkills()))) %></p>
 <% } if (actor && applied.contains(role.id())) { %>
                   <span class="badge success" style="margin-top:12px">Ya te postulaste a este rol</span>
-<% } else if (canApply) { %>
+<% } else if (canApply && missing.isEmpty()) { %>
                   <button class="button" type="button" data-apply-role="<%= Web.html(role.id()) %>" style="margin-top:12px">Postularme a este rol</button>
+<% } else if (canApply) { %>
+                  <div class="auth-message" data-type="error" role="status" style="margin-top:12px" data-requirements-blocked="<%= Web.html(role.id()) %>">
+                    <p>Tu perfil no acredita estos requisitos obligatorios:</p>
+                    <ul><% for (String reason : missing) { %><li><%= Web.html(reason) %></li><% } %></ul>
+                  </div>
+                  <div class="form-actions"><button class="button" type="button" disabled>Postularme a este rol</button><a class="button secondary" href="profile.jsp#actor-data-title">Revisar mi perfil</a></div>
 <% } else if (accepting && userId == 0) { %>
                   <a class="button" href="auth.jsp" style="margin-top:12px">Iniciar sesión para postularme</a>
 <% } %>
@@ -147,7 +166,7 @@
             <div class="detail-section"><h2>Fecha y hora de audición</h2><p><%= Web.html(audition.date()) %> · <%= Web.html(audition.time()) %></p></div>
             <div class="detail-section"><h2>Compensación</h2><p><%= Web.html(audition.compensation()) %></p></div>
 <% if (!accepting) { %>
-            <p class="auth-message" data-type="info">Esta convocatoria ya no recibe postulaciones.</p>
+            <p class="auth-message" data-type="info"><%= Web.html(audition.applicationBlockReason()) %></p>
 <% } if (userId > 0 && userId == audition.producerId()) { %>
             <a class="button secondary" href="edit-audition.jsp?id=db-<%= audition.id() %>">Editar convocatoria</a>
 <% } %>
@@ -171,12 +190,13 @@
         <label class="field"><span class="field-label">Rol al que te postulas</span>
           <select class="select" name="roleId" required>
 <% for (Casting.Role role : audition.roles()) {
-    if (!applied.contains(role.id())) { %>
+    if (!applied.contains(role.id()) && requirementFailures.getOrDefault(role.id(), List.of()).isEmpty()) { %>
             <option value="<%= Web.html(role.id()) %>"><%= Web.html(role.name()) %></option>
 <%  }
 } %>
           </select>
         </label>
+        <p class="form-note">Al enviar se comprobarán nuevamente los requisitos obligatorios de tu perfil y la fecha límite de postulación.</p>
         <fieldset class="fieldset" style="margin-top:18px">
           <legend>Materiales de tu portafolio</legend>
 <% if (portfolio.isEmpty()) { %>

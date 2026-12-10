@@ -376,6 +376,12 @@
 													específico</span>
 											<textarea class="textarea" name="roleRequirement"
 													placeholder="Ej. Self-tape con la escena adjunta."></textarea></label>
+											<label class="field span-2"><span class="field-label">Idiomas obligatorios</span>
+											<input class="input" name="roleRequiredLanguages" maxlength="500" placeholder="Ej. Español, inglés">
+											<span class="field-hint">Sepáralos por comas. El artista deberá tener todos estos idiomas en su perfil. Déjalo vacío para no restringir.</span></label>
+											<label class="field span-2"><span class="field-label">Habilidades obligatorias</span>
+											<input class="input" name="roleRequiredSkills" maxlength="500" placeholder="Ej. Canto, danza">
+											<span class="field-hint">Sepáralas por comas. El artista deberá tener todas estas habilidades en su perfil. Se ignoran mayúsculas y tildes.</span></label>
 										</div>
 										<button class="button secondary" id="add-role" type="button"
 											style="margin-top: 14px">Agregar rol</button>

@@ -39,7 +39,9 @@
     age: form.elements.roleAge,
     gender: form.elements.roleGender,
     description: form.elements.roleDescription,
-    requirement: form.elements.roleRequirement
+    requirement: form.elements.roleRequirement,
+    requiredLanguages: form.elements.roleRequiredLanguages,
+    requiredSkills: form.elements.roleRequiredSkills
   };
 
   const COMPENSATION_DEFAULTS = {
@@ -211,6 +213,8 @@
         <div>
           <h3>${esc(role.name)}</h3>
           <p>${esc([role.profile, role.age, role.gender].filter(Boolean).join(" · ") || "Sin detalles")}</p>
+          ${role.requiredLanguages ? '<p><strong>Idiomas obligatorios:</strong> ' + esc(role.requiredLanguages) + '</p>' : ''}
+          ${role.requiredSkills ? '<p><strong>Habilidades obligatorias:</strong> ' + esc(role.requiredSkills) + '</p>' : ''}
         </div>
         <button class="button secondary small" type="button" data-remove-role="${index}" aria-label="Eliminar rol ${esc(role.name)}">Eliminar</button>
       </article>`).join("");
@@ -225,6 +229,9 @@
 
   function addRole() {
     clearStepMessage(2);
+    for (const field of Object.values(ROLE_FIELDS)) {
+      if (!field.checkValidity()) { field.reportValidity(); return; }
+    }
     const name = String(ROLE_FIELDS.name.value || "").trim();
 
     if (!name) {
@@ -240,7 +247,9 @@
       age: String(ROLE_FIELDS.age.value || "").trim(),
       gender: String(ROLE_FIELDS.gender.value || "").trim(),
       description: String(ROLE_FIELDS.description.value || "").trim(),
-      requirement: String(ROLE_FIELDS.requirement.value || "").trim()
+      requirement: String(ROLE_FIELDS.requirement.value || "").trim(),
+      requiredLanguages: String(ROLE_FIELDS.requiredLanguages.value || "").trim(),
+      requiredSkills: String(ROLE_FIELDS.requiredSkills.value || "").trim()
     });
 
     clearRoleFields();
@@ -293,7 +302,7 @@
         [role.profile, role.age, role.gender].filter(Boolean).length
           ? ` — ${esc([role.profile, role.age, role.gender].filter(Boolean).join(" · "))}`
           : ""
-      }</li>`).join("");
+      }${role.requiredLanguages ? '<p><strong>Idiomas obligatorios:</strong> ' + esc(role.requiredLanguages) + '</p>' : ''}${role.requiredSkills ? '<p><strong>Habilidades obligatorias:</strong> ' + esc(role.requiredSkills) + '</p>' : ''}</li>`).join("");
 
     reviewBox.innerHTML = `
       <div class="review-grid">

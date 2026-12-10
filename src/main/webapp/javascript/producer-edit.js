@@ -40,7 +40,9 @@
     age: $("#role-f-age"),
     gender: $("#role-f-gender"),
     description: $("#role-f-description"),
-    requirement: $("#role-f-requirement")
+    requirement: $("#role-f-requirement"),
+    requiredLanguages: $("#role-f-required-languages"),
+    requiredSkills: $("#role-f-required-skills")
   };
 
   const COMPENSATION_DEFAULTS = {
@@ -200,6 +202,8 @@
           <div>
             <h3>${esc(role.name)}</h3>
             <p>${esc(summary)}</p>
+            ${role.requiredLanguages ? '<p><strong>Idiomas obligatorios:</strong> ' + esc(role.requiredLanguages) + '</p>' : ''}
+            ${role.requiredSkills ? '<p><strong>Habilidades obligatorias:</strong> ' + esc(role.requiredSkills) + '</p>' : ''}
           </div>
           <div class="edit-role-actions">
             <button class="button secondary small" type="button" data-edit-role="${index}" aria-label="Editar rol ${esc(role.name)}">Editar</button>
@@ -227,6 +231,8 @@
     if (!role.gender) RF.gender.selectedIndex = 0;
     RF.description.value = role.description || "";
     RF.requirement.value = role.requirement || "";
+    RF.requiredLanguages.value = role.requiredLanguages || "";
+    RF.requiredSkills.value = role.requiredSkills || "";
 
     if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.setAttribute("open", "");
@@ -242,6 +248,9 @@
 
   function saveRole() {
     clearRoleError();
+    for (const field of Object.values(RF)) {
+      if (!field.checkValidity()) { field.reportValidity(); return; }
+    }
     const name = RF.name.value.trim();
 
     if (!name) {
@@ -257,7 +266,9 @@
       age: RF.age.value.trim(),
       gender: RF.gender.value.trim(),
       description: RF.description.value.trim(),
-      requirement: RF.requirement.value.trim()
+      requirement: RF.requirement.value.trim(),
+      requiredLanguages: RF.requiredLanguages.value.trim(),
+      requiredSkills: RF.requiredSkills.value.trim()
     };
 
     if (editingIndex >= 0) {

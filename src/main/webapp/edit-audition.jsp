@@ -268,6 +268,12 @@
 						específico</span>
 				<textarea class="textarea" id="role-f-requirement"
 						placeholder="Ej. Self-tape con la escena adjunta."></textarea></label>
+				<label class="field span-2"><span class="field-label">Idiomas obligatorios</span>
+				<input class="input" id="role-f-required-languages" maxlength="500" placeholder="Ej. Español, inglés">
+				<span class="field-hint">Sepáralos por comas. El artista deberá tener todos estos idiomas en su perfil. Vacío: sin restricción.</span></label>
+				<label class="field span-2"><span class="field-label">Habilidades obligatorias</span>
+				<input class="input" id="role-f-required-skills" maxlength="500" placeholder="Ej. Canto, danza">
+				<span class="field-hint">Sepáralas por comas. Se comprobarán todas las habilidades, ignorando mayúsculas y tildes.</span></label>
 			</div>
 		</div>
 

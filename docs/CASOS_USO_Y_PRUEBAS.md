@@ -33,24 +33,55 @@ La aplicación se verificó con una base de datos aislada y datos ficticios. Los
 
 **Actor relacionado:** productora propietaria de la convocatoria.
 
-**Precondiciones:** productora con suscripción de prueba activa y una convocatoria publicada que contiene un rol disponible.
+**Precondiciones:** productora con suscripción de prueba activa y una convocatoria publicada que contiene un rol disponible. El perfil del artista debe acreditar los idiomas y las habilidades configurados como obligatorios para ese rol.
 
 **Flujo principal:**
 
 1. La productora crea y publica la convocatoria con su rol.
 2. El artista abre el detalle y pulsa la opción de postularse.
 3. Completa la nota y envía la postulación.
-4. La aplicación guarda la solicitud.
+4. La aplicación comprueba otra vez la fecha límite y los requisitos del perfil, y guarda la solicitud si se cumplen.
 5. El artista consulta su postulación y la productora ve al candidato en su panel.
 
 **Postcondición:** la postulación aparece en ambas cuentas y conserva su relación con el rol y la convocatoria.
+
+**FA-01. El perfil no acredita los requisitos obligatorios del rol**
+
+1. El artista selecciona un rol o intenta enviar su postulación.
+2. El sistema compara los idiomas y las habilidades obligatorios del rol con los datos actuales de su perfil.
+3. Si falta alguno, informa cuáles no se acreditan y ofrece revisar el perfil. No habilita la postulación a ese rol.
+4. Un envío directo o un formulario antiguo también se rechaza en el servidor antes de guardar.
+
+**Postcondición de FA-01:** no se registra una nueva postulación ni se generan notificaciones de éxito.
+
+**FA-02. La fecha límite de postulación ha vencido**
+
+1. El artista intenta abrir o enviar la postulación.
+2. El sistema consulta la fecha límite de la convocatoria y la compara con la fecha actual de Panamá.
+3. Si el plazo terminó, muestra «El plazo para postularse a esta convocatoria terminó» y rechaza el envío.
+4. La validación se repite en el servidor aunque el formulario se hubiera abierto antes del vencimiento.
+
+**Postcondición de FA-02:** no se registra una nueva postulación ni se generan notificaciones de éxito.
+
+La fecha límite de hoy sigue siendo válida durante ese día en Panamá. La fecha de la audición es un dato distinto. Una convocatoria cerrada muestra un mensaje propio aunque su fecha límite sea futura.
+
+Los requisitos obligatorios se configuran al crear o editar cada rol, en las listas **Idiomas obligatorios** y **Habilidades obligatorias**, separadas por comas. Se deben acreditar todos los elementos de ambas listas. La comparación reconoce términos completos e ignora mayúsculas, tildes y espacios repetidos; no interpreta sinónimos ni condiciones escritas en texto libre. Las listas vacías no restringen el perfil y los roles de versiones anteriores siguen siendo compatibles. Los datos se conservan en roles_json; no se requiere cambiar el esquema de MySQL.
 
 | Prueba | Datos o acción | Resultado esperado | Resultado observado |
 | --- | --- | --- | --- |
 | CU2-P1: postulación correcta | Convocatoria prueba PHP, Personaje Principal, Artista Uno | Una solicitud visible al artista y a la productora | Una fila en postulacion y presencia en ambos paneles |
 | CU2-P2: reenvío | Volver a enviar la misma postulación al mismo rol | Sin segunda postulación | Se conservó una única fila |
+| CU2-P3: perfil incompatible | Rol con español e inglés y canto; perfil con español y danza | Bloquear e indicar inglés y canto como faltantes | Botón deshabilitado; envío directo rechazado; sin postulaciones ni notificaciones nuevas |
+| CU2-P4: perfil compatible | Perfil con espanol; INGLES y danza, canto | Permitir la postulación ignorando diferencias de mayúsculas y tildes | Postulación confirmada y candidato visible para la productora |
+| CU2-P5: plazo vencido | Abrir el formulario y vencer después su fecha límite | Rechazar el formulario antiguo y cualquier envío directo | Mensaje de plazo terminado; sin postulaciones ni notificaciones nuevas |
+| CU2-P6: fecha límite de hoy | Enviar durante la fecha límite en Panamá | Permitir la postulación | Postulación confirmada |
+| CU2-P7: convocatoria cerrada | Cerrar una convocatoria con plazo futuro | Rechazar sin confundir cierre con vencimiento | Mensaje propio de convocatoria cerrada; reapertura posterior correcta |
+| CU2-P8: requisitos modificados | Abrir un formulario compatible y agregar después acrobacia como obligatoria | Volver a comprobar los requisitos actuales | Formulario antiguo rechazado por faltar acrobacia; sin registros nuevos |
+| CU2-P9: rol sin restricciones | Artista sin idiomas ni habilidades y rol con listas obligatorias vacías | Conservar la posibilidad de postularse | Postulación confirmada |
 
 Para aislar la prueba de este caso, la convocatoria no exigió materiales adicionales. El perfil y los materiales siguen perteneciendo a la misma cuenta registrada mediante PHP.
+
+Las comprobaciones nuevas de requisitos y fechas se ejecutaron con datos ficticios en una base MySQL 8.4 aislada, Tomcat 9 y Chromium. En esta ejecución local se utilizó la alternativa Java de registro e ingreso, sin modificar la integración PHP del despliegue. Pasaron 12 pruebas unitarias de requisitos/fechas y 13 comprobaciones de interfaz y persistencia. Se comprobó también la edición y eliminación de requisitos, la incorporación de nuevos roles y la presentación a 390 píxeles, sin errores JavaScript. Las pruebas unitarias están en src/test/java/stagelink/ApplicationRequirementsTest.java y se ejecutan con mvn test, utilizando un JDK compatible con Java 17 o posterior.
 
 ## CU3. Comprar entradas como invitado
 

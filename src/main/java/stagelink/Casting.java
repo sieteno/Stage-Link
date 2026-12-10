@@ -23,7 +23,7 @@ public final class Casting {
             "accepted", "Aceptada", "rejected", "Rechazada");
 
     public record Role(String id, String name, String profile, String age, String gender,
-                       String description, String requirement) {}
+                       String description, String requirement, String requiredLanguages, String requiredSkills) {}
 
     public record Material(String id, String type, String name, String url) {}
 
@@ -33,7 +33,14 @@ public final class Casting {
                            String date, String time, boolean published, List<Role> roles,
                            List<String> materials, boolean rolesStored) {
         public boolean accepting() {
-            return published && (deadline == null || !LocalDate.parse(deadline).isBefore(Web.today()));
+            return applicationBlockReason().isEmpty();
+        }
+
+        public String applicationBlockReason() {
+            if (deadline != null && !deadline.isBlank() && LocalDate.parse(deadline).isBefore(Web.today())) {
+                return "El plazo para postularse a esta convocatoria terminó.";
+            }
+            return published ? "" : "Esta convocatoria está cerrada y no recibe postulaciones.";
         }
     }
 
@@ -65,7 +72,9 @@ public final class Casting {
                 throw new IllegalArgumentException("Cada rol necesita un nombre.");
             }
             normalized.add(new Role(id, name, bounded(role.profile(), 500), bounded(role.age(), 100),
-                    bounded(role.gender(), 100), bounded(role.description(), 4000), bounded(role.requirement(), 4000)));
+                    bounded(role.gender(), 100), bounded(role.description(), 4000), bounded(role.requirement(), 4000),
+                    ApplicationRequirements.normalize(role.requiredLanguages()),
+                    ApplicationRequirements.normalize(role.requiredSkills())));
         }
         String result = JSON.toJson(normalized);
         if (result.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 60_000) {
@@ -172,6 +181,22 @@ public final class Casting {
         return roles;
     }
 
+    public static ActorProfile applicantProfile(Connection conn, int userId) throws SQLException {
+        return applicantProfile(conn, userId, false);
+    }
+
+    private static ActorProfile applicantProfile(Connection conn, int userId, boolean lock) throws SQLException {
+        String sql = "SELECT perfil_actor_json FROM usuario WHERE id = ? AND rol = 'actor'"
+                + (lock ? " FOR UPDATE" : "");
+        try (PreparedStatement query = conn.prepareStatement(sql)) {
+            query.setInt(1, userId);
+            try (ResultSet row = query.executeQuery()) {
+                if (!row.next()) throw new IllegalArgumentException("No se encontró una cuenta de artista para postularse.");
+                return ActorProfile.read(row.getString("perfil_actor_json"));
+            }
+        }
+    }
+
     public static void apply(Connection conn, int auditionId, int userId, String roleId,
                              String note, String[] materialIds) throws SQLException {
         conn.setAutoCommit(false);
@@ -186,10 +211,15 @@ public final class Casting {
             }
             Audition audition = find(conn, auditionId);
             if (!audition.accepting()) {
-                throw new IllegalArgumentException("El plazo para postularse a esta convocatoria terminó.");
+                throw new IllegalArgumentException(audition.applicationBlockReason());
             }
             Role role = audition.roles().stream().filter(item -> item.id().equals(roleId)).findFirst()
                     .orElseThrow(() -> new IllegalArgumentException("El rol seleccionado ya no está disponible."));
+            List<String> missing = ApplicationRequirements.missing(role, applicantProfile(conn, userId, true));
+            if (!missing.isEmpty()) {
+                throw new IllegalArgumentException("No puedes postularte a este rol. Tu perfil no acredita estos requisitos obligatorios: "
+                        + String.join("; ", missing) + ". Revisa tu perfil antes de volver a intentarlo.");
+            }
             String cleanNote = bounded(note, 4000);
             List<Material> selected = new ArrayList<>();
             Map<String, Material> allowed = new LinkedHashMap<>();
