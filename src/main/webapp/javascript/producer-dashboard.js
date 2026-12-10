@@ -345,7 +345,7 @@
     const facts = [
       ["Edad", candidate.age ? candidate.age + " años" : null],
       ["Estatura", candidate.height],
-      ["Género", candidate.gender],
+      ["Personajes que puede interpretar", candidate.gender],
       ["Rango de representación", candidate.ageRange],
       ["Idiomas", candidate.languages],
       ["Teléfono", candidate.phone],

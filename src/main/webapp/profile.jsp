@@ -211,12 +211,17 @@
 							<div class="form-grid">
 								<label class="field"><span class="field-label">Fecha
 										de nacimiento</span><input class="input" type="date" name="birthdate" value="<%= Web.html(actorProfile.birthdate()) %>"></label>
-								<label class="field"><span class="field-label">Género
-										para requisitos de casting</span><select class="select" name="gender"><option
-											value="">Prefiero no indicarlo</option>
-										<option <%= "Femenino".equals(actorProfile.gender()) ? "selected" : "" %>>Femenino</option>
-										<option <%= "Masculino".equals(actorProfile.gender()) ? "selected" : "" %>>Masculino</option>
-										<option <%= "No binario".equals(actorProfile.gender()) ? "selected" : "" %>>No binario</option></select></label> <label class="field"><span
+								<fieldset class="fieldset field span-2" aria-describedby="casting-genders-hint">
+									<legend>Géneros de personaje que puedes interpretar</legend>
+									<input type="hidden" name="castingGendersPresent" value="1">
+									<div class="check-grid" style="margin-top: 8px">
+<% for (String option : ActorProfile.CASTING_GENDERS) { %>
+										<label class="check-card"><input type="checkbox" name="gender" value="<%= Web.html(option) %>" <%= actorProfile.castingGenders().contains(option) ? "checked" : "" %>> <%= Web.html(option) %></label>
+<% } %>
+									</div>
+									<p class="field-hint" id="casting-genders-hint" style="margin-top: 8px">Selecciona una o varias opciones de interpretación. Se comparan con el género del personaje del rol. Si no seleccionas ninguna, solo podrás postularte a roles sin restricción de género.</p>
+								</fieldset>
+								<label class="field"><span
 									class="field-label">Estatura</span><input class="input"
 									name="height" value="<%= Web.html(actorProfile.height()) %>" maxlength="40" placeholder="Ej. 165 cm"></label> <label
 									class="field"><span class="field-label">Rango de

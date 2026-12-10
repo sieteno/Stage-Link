@@ -34,6 +34,14 @@ public final class ApplicationRequirements {
 
     public static List<String> missing(Casting.Role role, ActorProfile profile) {
         List<String> result = new ArrayList<>();
+        String characterGender = role.gender() == null ? "" : role.gender().replaceAll("(?U)\\s+", " ").strip();
+        if (!characterGender.isEmpty() && !key(characterGender).equals("cualquier genero")
+                && profile.castingGenders().stream().noneMatch(value -> key(value).equals(key(characterGender)))) {
+            String detail = profile.castingGenders().isEmpty()
+                    ? "selecciona tus opciones de interpretación en el perfil"
+                    : "en tu perfil seleccionaste: " + String.join(", ", profile.castingGenders());
+            result.add("Personaje a interpretar: " + characterGender + " (" + detail + ")");
+        }
         collectMissing(result, "Idioma: ", role.requiredLanguages(), profile.languages());
         collectMissing(result, "Habilidad: ", role.requiredSkills(), profile.skills());
         return List.copyOf(result);

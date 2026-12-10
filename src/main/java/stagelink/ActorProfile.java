@@ -7,11 +7,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
-import java.util.Set;
 import javax.servlet.http.HttpServletRequest;
 
 public record ActorProfile(String birthdate, String gender, String height, String ageRange,
                            String languages, String skills, String avatar, List<Experience> workHistory) {
+    public static final List<String> CASTING_GENDERS = List.of("Femenino", "Masculino", "No binario");
     public record Experience(String production, String company, String role, String year, String description) {}
 
     public static ActorProfile empty() {
@@ -40,7 +40,7 @@ public record ActorProfile(String birthdate, String gender, String height, Strin
             }
         }
         return new ActorProfile(field(request, "birthdate", previous.birthdate()),
-                field(request, "gender", previous.gender()), field(request, "height", previous.height()),
+                castingGenderField(request, previous.gender()), field(request, "height", previous.height()),
                 field(request, "ageRange", previous.ageRange()), field(request, "languages", previous.languages()),
                 field(request, "skills", previous.skills()), field(request, "avatar", previous.avatar()), history).checked();
     }
@@ -51,6 +51,10 @@ public record ActorProfile(String birthdate, String gender, String height, Strin
 
     public List<String> skillList() {
         return Arrays.stream(skills.split(",")).map(String::trim).filter(value -> !value.isEmpty()).toList();
+    }
+
+    public List<String> castingGenders() {
+        return ApplicationRequirements.names(gender);
     }
 
     private ActorProfile checked() {
@@ -65,10 +69,11 @@ public record ActorProfile(String birthdate, String gender, String height, Strin
                 throw new IllegalArgumentException("Revisa la fecha de nacimiento.");
             }
         }
-        String cleanGender = bounded(gender, 40);
-        if (!Set.of("", "Femenino", "Masculino", "No binario").contains(cleanGender)) {
-            throw new IllegalArgumentException("Selecciona una de las opciones de género.");
+        List<String> castingGenders = ApplicationRequirements.names(bounded(gender, 40));
+        if (!CASTING_GENDERS.containsAll(castingGenders)) {
+            throw new IllegalArgumentException("Selecciona opciones válidas de interpretación del personaje.");
         }
+        String cleanGender = String.join(", ", castingGenders);
         List<Experience> history = new ArrayList<>();
         if (workHistory != null) {
             if (workHistory.size() > 100) {
@@ -93,6 +98,12 @@ public record ActorProfile(String birthdate, String gender, String height, Strin
 
     private static String field(HttpServletRequest request, String name, String previous) {
         return request.getParameter(name) == null ? previous : Web.field(request, name);
+    }
+
+    private static String castingGenderField(HttpServletRequest request, String previous) {
+        if (request.getParameter("castingGendersPresent") == null) return field(request, "gender", previous);
+        String[] selected = request.getParameterValues("gender");
+        return selected == null ? "" : String.join(", ", selected);
     }
 
     private static String bounded(String value, int max) {

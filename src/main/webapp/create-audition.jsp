@@ -369,7 +369,7 @@
 														género</option>
 													<option>Femenino</option>
 													<option>Masculino</option>
-													<option>No binario</option></select></label> <label class="field span-2"><span
+													<option>No binario</option></select><span class="field-hint">Se compara con las opciones de interpretación declaradas por el artista. Cualquier género no limita la postulación.</span></label> <label class="field span-2"><span
 												class="field-label">Descripción del rol</span>
 											<textarea class="textarea" name="roleDescription"></textarea></label>
 											<label class="field span-2"><span class="field-label">Material

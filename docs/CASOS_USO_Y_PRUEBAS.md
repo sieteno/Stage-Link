@@ -33,7 +33,7 @@ La aplicación se verificó con una base de datos aislada y datos ficticios. Los
 
 **Actor relacionado:** productora propietaria de la convocatoria.
 
-**Precondiciones:** productora con suscripción de prueba activa y una convocatoria publicada que contiene un rol disponible. El perfil del artista debe acreditar los idiomas y las habilidades configurados como obligatorios para ese rol.
+**Precondiciones:** productora con suscripción de prueba activa y una convocatoria publicada que contiene un rol disponible. Las opciones de interpretación declaradas por el artista deben incluir el género del personaje cuando el rol lo restringe. El perfil también debe acreditar los idiomas y las habilidades configurados como obligatorios para ese rol.
 
 **Flujo principal:**
 
@@ -48,7 +48,7 @@ La aplicación se verificó con una base de datos aislada y datos ficticios. Los
 **FA-01. El perfil no acredita los requisitos obligatorios del rol**
 
 1. El artista selecciona un rol o intenta enviar su postulación.
-2. El sistema compara los idiomas y las habilidades obligatorios del rol con los datos actuales de su perfil.
+2. El sistema compara el género del personaje con las opciones de interpretación declaradas por el artista, además de los idiomas y las habilidades obligatorios, usando los datos actuales de su perfil.
 3. Si falta alguno, informa cuáles no se acreditan y ofrece revisar el perfil. No habilita la postulación a ese rol.
 4. Un envío directo o un formulario antiguo también se rechaza en el servidor antes de guardar.
 
@@ -65,7 +65,9 @@ La aplicación se verificó con una base de datos aislada y datos ficticios. Los
 
 La fecha límite de hoy sigue siendo válida durante ese día en Panamá. La fecha de la audición es un dato distinto. Una convocatoria cerrada muestra un mensaje propio aunque su fecha límite sea futura.
 
-Los requisitos obligatorios se configuran al crear o editar cada rol, en las listas **Idiomas obligatorios** y **Habilidades obligatorias**, separadas por comas. Se deben acreditar todos los elementos de ambas listas. La comparación reconoce términos completos e ignora mayúsculas, tildes y espacios repetidos; no interpreta sinónimos ni condiciones escritas en texto libre. Las listas vacías no restringen el perfil y los roles de versiones anteriores siguen siendo compatibles. Los datos se conservan en roles_json; no se requiere cambiar el esquema de MySQL.
+El campo **Géneros de personaje que puedes interpretar** describe las opciones de interpretación artística, no la identidad personal. Admite Femenino, Masculino y No binario, con una o varias selecciones. Si el perfil solo declara Masculino, no se permite una postulación a un personaje Femenino. Un rol con **Cualquier género**, o sin género configurado, no aplica esta restricción. Sin opciones seleccionadas, el artista solo puede postularse a roles sin restricción de género. Las selecciones únicas de los perfiles anteriores se conservan. La comparación se repite en el servidor antes de guardar, aunque se modifique el formulario o el perfil cambie después de abrirlo.
+
+Los demás requisitos obligatorios se configuran al crear o editar cada rol, en las listas **Idiomas obligatorios** y **Habilidades obligatorias**, separadas por comas. Se deben acreditar todos los elementos de ambas listas, además de cumplir la compatibilidad de interpretación. La comparación reconoce términos completos e ignora mayúsculas, tildes y espacios repetidos; no interpreta sinónimos ni condiciones escritas en texto libre. Las listas vacías no restringen idiomas ni habilidades. Los requisitos se conservan en roles_json y las opciones de interpretación en el campo gender de perfil_actor_json; no se requiere cambiar el esquema de MySQL.
 
 | Prueba | Datos o acción | Resultado esperado | Resultado observado |
 | --- | --- | --- | --- |
@@ -77,11 +79,18 @@ Los requisitos obligatorios se configuran al crear o editar cada rol, en las lis
 | CU2-P6: fecha límite de hoy | Enviar durante la fecha límite en Panamá | Permitir la postulación | Postulación confirmada |
 | CU2-P7: convocatoria cerrada | Cerrar una convocatoria con plazo futuro | Rechazar sin confundir cierre con vencimiento | Mensaje propio de convocatoria cerrada; reapertura posterior correcta |
 | CU2-P8: requisitos modificados | Abrir un formulario compatible y agregar después acrobacia como obligatoria | Volver a comprobar los requisitos actuales | Formulario antiguo rechazado por faltar acrobacia; sin registros nuevos |
-| CU2-P9: rol sin restricciones | Artista sin idiomas ni habilidades y rol con listas obligatorias vacías | Conservar la posibilidad de postularse | Postulación confirmada |
+| CU2-P9: rol sin restricciones | Artista sin opciones de interpretación y rol con Cualquier género y listas obligatorias vacías | Conservar la posibilidad de postularse | Postulación confirmada |
+| CU2-P10: interpretación incompatible | Perfil con solo Masculino; personaje Femenino | Bloquear y explicar la incompatibilidad | Rol excluido del formulario; envío manipulado rechazado sin postulación ni notificaciones nuevas |
+| CU2-P11: varias interpretaciones | Seleccionar Femenino y Masculino, guardar y recargar | Conservar ambas opciones y permitir los roles correspondientes | Ambas casillas conservadas; postulación al personaje Femenino confirmada |
+| CU2-P12: borrar interpretación | Desmarcar todas las opciones y guardar | Borrar la selección anterior y restringir los roles que exigen una opción | Selección vacía persistida; aviso para completar el perfil; Cualquier género siguió disponible |
+| CU2-P13: perfil modificado | Abrir una postulación Masculino y cambiar el perfil a solo Femenino en otra página | Comprobar el perfil actual al enviar | Formulario antiguo rechazado sin postulación ni notificaciones nuevas |
+| CU2-P14: interpretación No binario | Perfil con solo No binario | Permitir ese personaje y restringir los demás | Postulación No binario confirmada; personaje Masculino bloqueado |
+| CU2-P15: personaje modificado | Productora cambia un personaje Femenino a Masculino; perfil Masculino | Aplicar el requisito actual del rol | Edición guardada y postulación confirmada |
+| CU2-P16: perfil anterior | Perfil JSON anterior con una única selección Masculino | Conservar la selección y el resto del perfil | Casilla Masculino marcada; fecha de nacimiento y habilidades conservadas |
 
 Para aislar la prueba de este caso, la convocatoria no exigió materiales adicionales. El perfil y los materiales siguen perteneciendo a la misma cuenta registrada mediante PHP.
 
-Las comprobaciones nuevas de requisitos y fechas se ejecutaron con datos ficticios en una base MySQL 8.4 aislada, Tomcat 9 y Chromium. En esta ejecución local se utilizó la alternativa Java de registro e ingreso, sin modificar la integración PHP del despliegue. Pasaron 12 pruebas unitarias de requisitos/fechas y 13 comprobaciones de interfaz y persistencia. Se comprobó también la edición y eliminación de requisitos, la incorporación de nuevos roles y la presentación a 390 píxeles, sin errores JavaScript. Las pruebas unitarias están en src/test/java/stagelink/ApplicationRequirementsTest.java y se ejecutan con mvn test, utilizando un JDK compatible con Java 17 o posterior.
+Las comprobaciones de requisitos, interpretación y fechas se ejecutaron con datos ficticios en una base MySQL 8.4 aislada, Tomcat 9 y Chromium. En esta ejecución local se utilizó la alternativa Java de registro e ingreso, sin modificar la integración PHP del despliegue. Pasaron 24 pruebas unitarias y 14 comprobaciones de interfaz y persistencia de la corrección de compatibilidad. Se comprobó el guardado de varias interpretaciones, la compatibilidad de perfiles anteriores, el rechazo de envíos manipulados y formularios antiguos, la edición del personaje, la combinación con idiomas y habilidades, el plazo vencido y la fecha límite de hoy. El perfil y el detalle se presentaron a 390 píxeles sin desbordamiento ni errores JavaScript. Las pruebas unitarias están en src/test/java/stagelink/ApplicationRequirementsTest.java y se ejecutan con mvn test, utilizando un JDK compatible con Java 17 o posterior. La publicación en Railway requiere desplegar estos cambios.
 
 ## CU3. Comprar entradas como invitado
 
