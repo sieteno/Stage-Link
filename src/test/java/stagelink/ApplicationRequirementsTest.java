@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -117,6 +118,54 @@ class ApplicationRequirementsTest {
                 audition(Web.today().plusDays(2), false).applicationBlockReason());
         assertTrue(audition(null, true).accepting());
         assertFalse(audition(null, false).accepting());
+    }
+
+    @Test void expiredAuditionsRemainInFeedForSevenDaysWithoutAcceptingApplications() {
+        for (int days = 1; days <= 7; days++) {
+            Casting.Audition item = audition(Web.today().minusDays(days), true);
+            assertTrue(item.visibleInFeed(), "Día " + days);
+            assertTrue(item.expired());
+            assertFalse(item.accepting());
+            assertTrue(new Catalog.Entry(item, "").matches(request(Map.of()), Set.of()));
+        }
+    }
+
+    @Test void eighthDayHidesFromFeedButPreservesSavedHistory() {
+        Casting.Audition item = audition(Web.today().minusDays(8), true);
+        Catalog.Entry entry = new Catalog.Entry(item, "");
+        assertFalse(item.visibleInFeed());
+        assertFalse(entry.matches(request(Map.of()), Set.of(item.id())));
+        assertTrue(entry.matches(request(Map.of("saved", new String[] {"on"})), Set.of(item.id())));
+        assertFalse(entry.matches(request(Map.of("saved", new String[] {"on"})), Set.of()));
+        assertFalse(item.accepting());
+    }
+
+    @Test void currentFutureAndUndatedAuditionsRemainInFeed() {
+        for (LocalDate deadline : new LocalDate[] {Web.today(), Web.today().plusDays(1), null}) {
+            Casting.Audition item = audition(deadline, true);
+            assertTrue(item.visibleInFeed());
+            assertTrue(item.accepting());
+            assertFalse(item.expired());
+        }
+    }
+
+    @Test void manuallyClosedAuditionsRemainAccessibleInSavedList() {
+        Casting.Audition item = audition(Web.today().plusDays(1), false);
+        Catalog.Entry entry = new Catalog.Entry(item, "");
+        assertFalse(item.visibleInFeed());
+        assertFalse(item.accepting());
+        assertFalse(item.expired());
+        assertFalse(entry.visible(false, Set.of(item.id())));
+        assertTrue(entry.visible(true, Set.of(item.id())));
+    }
+
+    @Test void expiredAuditionsStillRespectCatalogSearchAndFilters() {
+        Catalog.Entry entry = new Catalog.Entry(audition(Web.today().minusDays(2), true), "Pequeña");
+        assertTrue(entry.matches(request(Map.of("query", new String[] {"PRUEBA"},
+                "type", new String[] {"teatro"}, "companySize", new String[] {"pequena"})), Set.of()));
+        assertFalse(entry.matches(request(Map.of("query", new String[] {"Otra convocatoria"})), Set.of()));
+        assertFalse(entry.matches(request(Map.of("type", new String[] {"Cine"})), Set.of()));
+        assertFalse(entry.matches(request(Map.of("compensation", new String[] {"paid"})), Set.of()));
     }
 
     @Test void rejectsCharacterOutsideDeclaredInterpretationOptions() {

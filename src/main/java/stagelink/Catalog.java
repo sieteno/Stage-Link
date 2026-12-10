@@ -17,9 +17,12 @@ public final class Catalog {
         public String location() {
             return audition.district() != null && !audition.district().isBlank() ? audition.district() : audition.location();
         }
+        public boolean visible(boolean onlySaved, Set<Integer> saved) {
+            return onlySaved ? saved.contains(audition.id()) : audition.visibleInFeed();
+        }
         public boolean matches(HttpServletRequest request, Set<Integer> saved) {
             boolean onlySaved = request.getParameter("saved") != null;
-            if (onlySaved && !saved.contains(audition.id()) || !onlySaved && !audition.accepting()) return false;
+            if (!visible(onlySaved,saved)) return false;
             String query = fold(Web.field(request,"query"));
             String searchable = audition.title() + " " + audition.company() + " " + audition.description()
                     + " " + audition.location() + " " + audition.district() + " " + audition.roles();

@@ -4,7 +4,7 @@
   const session = document.body.dataset;
 
   const PAGE_META = {
-    feed: ["Audiciones", "Oportunidades abiertas"],
+    feed: ["Audiciones", "Convocatorias de casting"],
     audition: ["Detalle", "Convocatoria"],
     portfolio: ["Portafolio", "Material artístico"],
     notifications: ["Notificaciones", "Actividad reciente"],

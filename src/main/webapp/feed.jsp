@@ -14,7 +14,7 @@
         saved = Catalog.saved(conn,Web.userId(session));
         for (Catalog.Entry entry : entries) {
             if (entry.matches(request,saved)) results.add(entry);
-            if (entry.audition().accepting() || onlySaved && saved.contains(entry.audition().id())) {
+            if (entry.visible(onlySaved,saved)) {
                 types.add(entry.audition().type());
                 for (Casting.Role role : entry.audition().roles()) roles.add(role.name());
                 if (entry.location() != null && !entry.location().isBlank()) locations.add(entry.location());
@@ -34,7 +34,8 @@
 <a class="skip-link" href="#main-content">Saltar al contenido</a>
 <div class="app-frame"><aside class="sidebar" id="sidebar"></aside><div class="main-column">
 <header class="topbar" id="topbar"></header><main class="content" id="main-content">
-<div class="page-heading"><div><h1><%= onlySaved ? "Convocatorias guardadas" : "Audiciones abiertas" %></h1><p>Busca por obra, compañía, rol o ubicación.</p></div>
+<div class="page-heading"><div><h1><%= onlySaved ? "Convocatorias guardadas" : "Convocatorias de audición" %></h1><p>Busca por obra, compañía, rol o ubicación.</p>
+<% if (!onlySaved) { %><p class="form-note">Las convocatorias vencidas permanecen visibles hasta siete días después de su fecha límite.</p><% } %></div>
 <a class="button secondary" id="feed-primary-action" href="<%= Web.producer(session) ? "create-audition.jsp" : Web.userId(session) > 0 ? "portfolio.jsp" : "auth.jsp" %>"><%= Web.producer(session) ? "Publicar convocatoria" : Web.userId(session) > 0 ? "Mi portafolio" : "Iniciar sesión" %></a></div>
 <form class="filters" id="filter-form" role="search" action="feed.jsp" method="GET">
 <label class="field"><span class="sr-only">Buscar por obra, compañía, rol o ubicación</span><input class="input" type="search" name="query" placeholder="Obra, compañía, rol…" value="<%= Web.html(request.getParameter("query")) %>"></label>
@@ -58,7 +59,7 @@
 <section class="audition-grid" id="audition-results" aria-label="Resultados de audiciones">
 <% for (Catalog.Entry entry : results) { Casting.Audition item = entry.audition(); boolean isSaved = saved.contains(item.id()); %>
 <article class="card panel audition-card" data-audition-id="<%= item.id() %>">
-<span class="badge"><%= Web.html(item.type()) %></span><span class="badge"><%= item.accepting() ? "Abierta" : "Cerrada" %></span>
+<span class="badge"><%= Web.html(item.type()) %></span><span class="badge"><%= item.expired() ? "Vencida" : item.accepting() ? "Abierta" : "Cerrada" %></span>
 <h2><a href="audition.jsp?id=<%= item.id() %>"><%= Web.html(item.title()) %></a></h2>
 <p><%= Web.html(item.company()) %></p><p><%= Web.html(item.description().length() > 240 ? item.description().substring(0,240) + "…" : item.description()) %></p>
 <p class="form-note"><%= Web.html(entry.location()) %> · <%= Web.html(item.compensation()) %></p>

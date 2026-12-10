@@ -33,7 +33,7 @@ La aplicación se verificó con una base de datos aislada y datos ficticios. Los
 
 **Actor relacionado:** productora propietaria de la convocatoria.
 
-**Precondiciones:** artista con sesión iniciada y convocatoria publicada que contiene un rol al que todavía no se ha postulado. La productora cuenta con suscripción de prueba activa. La compatibilidad del perfil se valida al enviar el formulario.
+**Precondiciones:** artista con sesión iniciada y convocatoria existente que contiene un rol al que todavía no se ha postulado. La productora cuenta con suscripción de prueba activa al publicar. La compatibilidad del perfil, el estado de la convocatoria y su fecha límite se validan al enviar el formulario.
 
 **Flujo principal:**
 
@@ -57,14 +57,17 @@ La aplicación se verificó con una base de datos aislada y datos ficticios. Los
 
 **FA-02. La fecha límite de postulación ha vencido**
 
-1. El artista intenta abrir o enviar la postulación.
-2. El sistema consulta la fecha límite de la convocatoria y la compara con la fecha actual de Panamá.
-3. Si el plazo terminó, muestra «El plazo para postularse a esta convocatoria terminó» y rechaza el envío.
-4. La validación se repite en el servidor aunque el formulario se hubiera abierto antes del vencimiento.
+1. El artista encuentra en el feed una convocatoria con la etiqueta Vencida. Permanece visible hasta siete días después de su fecha límite, inclusive.
+2. Abre el detalle y pulsa Postularme a este rol. El formulario se abre aunque el plazo haya terminado.
+3. Completa el formulario y pulsa Postularse.
+4. El servidor consulta la fecha límite de la convocatoria y la compara con la fecha actual de Panamá.
+5. Si el plazo terminó, muestra «El plazo para postularse a esta convocatoria terminó» y rechaza el envío antes de guardar. Esta validación también se aplica a envíos directos y formularios abiertos antes del vencimiento.
 
 **Postcondición de FA-02:** no se registra una nueva postulación ni se generan notificaciones de éxito.
 
-La fecha límite de hoy sigue siendo válida durante ese día en Panamá. La fecha de la audición es un dato distinto. Una convocatoria cerrada muestra un mensaje propio aunque su fecha límite sea futura.
+La fecha límite de hoy sigue siendo válida durante ese día en Panamá. La fecha de la audición es un dato distinto. Una convocatoria cerrada manualmente puede abrir su formulario desde el detalle, pero muestra un mensaje propio al enviar aunque su fecha límite sea futura.
+
+El feed general incluye las convocatorias publicadas que siguen abiertas o cuyo plazo terminó hace entre uno y siete días. Al octavo día se ocultan del feed sin borrar la convocatoria, sus postulaciones ni su historial. Las búsquedas y las opciones de filtros incluyen las vencidas recientes. La sección Guardadas conserva las favoritas antiguas y las cerradas manualmente, accesibles también desde su enlace directo; su fecha límite y su estado se vuelven a validar al enviar una postulación. Una convocatoria cerrada manualmente no vuelve a publicarse por este cambio.
 
 El campo **Géneros de personaje que puedes interpretar** describe las opciones de interpretación artística, no la identidad personal. Admite Femenino, Masculino y No binario, con una o varias selecciones. Si el perfil solo declara Masculino, no se permite una postulación a un personaje Femenino. Un rol con **Cualquier género**, o sin género configurado, no aplica esta restricción. Sin opciones seleccionadas, el artista solo puede postularse a roles sin restricción de género. Las selecciones únicas de los perfiles anteriores se conservan. La comparación se repite en el servidor antes de guardar, aunque se modifique el formulario o el perfil cambie después de abrirlo.
 
@@ -78,7 +81,7 @@ Los demás requisitos obligatorios se configuran al crear o editar cada rol, en 
 | CU2-P4: perfil compatible | Perfil con espanol; INGLES y danza, canto | Permitir la postulación ignorando diferencias de mayúsculas y tildes | Postulación confirmada y candidato visible para la productora |
 | CU2-P5: plazo vencido | Abrir el formulario y vencer después su fecha límite | Rechazar el formulario antiguo y cualquier envío directo | Mensaje de plazo terminado; sin postulaciones ni notificaciones nuevas |
 | CU2-P6: fecha límite de hoy | Enviar durante la fecha límite en Panamá | Permitir la postulación | Postulación confirmada |
-| CU2-P7: convocatoria cerrada | Cerrar una convocatoria con plazo futuro | Rechazar sin confundir cierre con vencimiento | Mensaje propio de convocatoria cerrada; reapertura posterior correcta |
+| CU2-P7: convocatoria cerrada | Abrir desde Guardadas una convocatoria cerrada con plazo futuro | Permitir abrir el formulario y rechazar al enviar sin confundir cierre con vencimiento | Formulario habilitado; mensaje propio de convocatoria cerrada; sin solicitudes ni notificaciones nuevas |
 | CU2-P8: requisitos modificados | Abrir un formulario compatible y agregar después acrobacia como obligatoria | Volver a comprobar los requisitos actuales | Formulario antiguo rechazado por faltar acrobacia; sin registros nuevos |
 | CU2-P9: rol sin restricciones | Artista sin opciones de interpretación y rol con Cualquier género y listas obligatorias vacías | Conservar la posibilidad de postularse | Postulación confirmada |
 | CU2-P10: interpretación incompatible | Perfil con solo Masculino; personaje Femenino | Abrir el formulario y explicar la incompatibilidad al pulsar Postularse | Rol incluido en el formulario; al enviar se muestra el rechazo, sin postulación ni notificaciones nuevas |
@@ -88,10 +91,13 @@ Los demás requisitos obligatorios se configuran al crear o editar cada rol, en 
 | CU2-P14: interpretación No binario | Perfil con solo No binario | Confirmar ese personaje y rechazar los demás al enviar | Postulación No binario confirmada; personaje Masculino rechazado al enviar |
 | CU2-P15: personaje modificado | Productora cambia un personaje Femenino a Masculino; perfil Masculino | Aplicar el requisito actual del rol | Edición guardada y postulación confirmada |
 | CU2-P16: perfil anterior | Perfil JSON anterior con una única selección Masculino | Conservar la selección y el resto del perfil | Casilla Masculino marcada; fecha de nacimiento y habilidades conservadas |
+| CU2-P17: semana posterior al plazo | Convocatorias vencidas hace uno y siete días | Mostrar ambas en el feed con su estado y permitir buscarlas | Etiqueta Vencida; búsqueda y filtros por tipo, rol y ubicación correctos |
+| CU2-P18: octavo día | Convocatoria vencida hace ocho días | Ocultar solo del feed general y conservar el historial | Ausente del feed; registro y detalle conservados; visible al guardarla en favoritas |
+| CU2-P19: FA-02 desde el feed | Abrir una convocatoria vencida hace siete días y enviar su formulario | Iniciar el flujo y rechazar la postulación al enviar | Solicitud POST comprobada; mensaje de plazo terminado; cero solicitudes y notificaciones nuevas |
 
 Para aislar la prueba de este caso, la convocatoria no exigió materiales adicionales. El perfil y los materiales siguen perteneciendo a la misma cuenta registrada mediante PHP.
 
-Las comprobaciones de requisitos, interpretación y fechas se ejecutaron con datos ficticios en una base MySQL 8.4 aislada, Tomcat 9 y Chromium. En esta ejecución local se utilizó la alternativa Java de registro e ingreso, sin modificar la integración PHP del despliegue. Pasaron 24 pruebas unitarias y 12 comprobaciones de interfaz y persistencia del flujo de validación al enviar. Se verificó que un único rol incompatible también permite abrir y cancelar el formulario, sin mensajes anticipados ni escrituras. Al pulsar Postularse se comprobó la solicitud POST real, el mensaje de rechazo y la ausencia de postulaciones y notificaciones nuevas. También se verificaron la corrección del perfil y el reintento exitoso, la presencia del candidato en la cuenta productora, las listas de roles sin filtrado por compatibilidad, los requisitos de idiomas y habilidades, los perfiles con varias opciones, los envíos manipulados, los reenvíos y los formularios abiertos antes de cambiar el perfil o vencer el plazo. El formulario y el mensaje se presentaron a 390 píxeles sin desbordamiento ni errores JavaScript. Las pruebas unitarias están en src/test/java/stagelink/ApplicationRequirementsTest.java y se ejecutan con mvn test, utilizando un JDK compatible con Java 17 o posterior. La publicación en Railway requiere desplegar estos cambios.
+Las comprobaciones de requisitos, interpretación y fechas se ejecutaron con datos ficticios en una base MySQL 8.4 aislada, Tomcat 9 y Chromium. En esta ejecución local se utilizó la alternativa Java de registro e ingreso, sin modificar la integración PHP del despliegue. Pasaron 29 pruebas unitarias y 13 comprobaciones de interfaz y persistencia del feed y los flujos alternos. Se verificaron los límites de siete y ocho días, las etiquetas y filtros, el recorrido completo desde el feed hasta el envío rechazado, los envíos con fechas manipuladas, los formularios abiertos antes de cambiar el plazo, el historial y Guardadas, el cierre manual y el rechazo de un perfil incompatible. Las convocatorias abiertas, con fecha límite de hoy y sin fecha límite confirmaron sus solicitudes, visibles para la productora. El feed, el formulario y el mensaje funcionaron a 390 píxeles sin desbordamiento ni errores JavaScript. Las pruebas unitarias están en src/test/java/stagelink/ApplicationRequirementsTest.java y se ejecutan con mvn test, utilizando un JDK compatible con Java 17 o posterior. La publicación en Railway requiere desplegar estos cambios.
 
 ## CU3. Comprar entradas como invitado
 

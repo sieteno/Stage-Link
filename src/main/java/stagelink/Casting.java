@@ -36,8 +36,17 @@ public final class Casting {
             return applicationBlockReason().isEmpty();
         }
 
+        public boolean expired() {
+            return deadline != null && !deadline.isBlank() && LocalDate.parse(deadline).isBefore(Web.today());
+        }
+
+        public boolean visibleInFeed() {
+            return published && (deadline == null || deadline.isBlank()
+                    || !LocalDate.parse(deadline).isBefore(Web.today().minusDays(7)));
+        }
+
         public String applicationBlockReason() {
-            if (deadline != null && !deadline.isBlank() && LocalDate.parse(deadline).isBefore(Web.today())) {
+            if (expired()) {
                 return "El plazo para postularse a esta convocatoria terminó.";
             }
             return published ? "" : "Esta convocatoria está cerrada y no recibe postulaciones.";

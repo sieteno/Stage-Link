@@ -38,7 +38,7 @@
     session.removeAttribute("applicationMessage");
     session.removeAttribute("applicationMessageType");
     boolean accepting = audition != null && audition.accepting();
-    boolean canApply = accepting && actor;
+    boolean canApply = actor;
     boolean hasAvailableRole = false;
     if (audition != null) {
         for (Casting.Role role : audition.roles()) {
@@ -74,7 +74,7 @@
           <div>
             <div class="badge-row">
               <span class="badge"><%= Web.html(audition.type()) %></span>
-              <span class="badge"><%= accepting ? "Postulaciones abiertas" : "Postulaciones cerradas" %></span>
+              <span class="badge"><%= accepting ? "Postulaciones abiertas" : audition.expired() ? "Convocatoria vencida" : "Convocatoria cerrada" %></span>
             </div>
             <h1><%= Web.html(audition.title()) %></h1>
 <% if (audition.company() != null) { %>
@@ -140,7 +140,7 @@
                   <span class="badge success" style="margin-top:12px">Ya te postulaste a este rol</span>
 <% } else if (canApply) { %>
                   <button class="button" type="button" data-apply-role="<%= Web.html(role.id()) %>" style="margin-top:12px">Postularme a este rol</button>
-<% } else if (accepting && userId == 0) { %>
+<% } else if (userId == 0) { %>
                   <a class="button" href="auth.jsp" style="margin-top:12px">Iniciar sesión para postularme</a>
 <% } %>
                 </article>
