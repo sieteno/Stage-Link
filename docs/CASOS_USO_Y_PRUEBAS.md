@@ -33,24 +33,25 @@ La aplicación se verificó con una base de datos aislada y datos ficticios. Los
 
 **Actor relacionado:** productora propietaria de la convocatoria.
 
-**Precondiciones:** productora con suscripción de prueba activa y una convocatoria publicada que contiene un rol disponible. Las opciones de interpretación declaradas por el artista deben incluir el género del personaje cuando el rol lo restringe. El perfil también debe acreditar los idiomas y las habilidades configurados como obligatorios para ese rol.
+**Precondiciones:** artista con sesión iniciada y convocatoria publicada que contiene un rol al que todavía no se ha postulado. La productora cuenta con suscripción de prueba activa. La compatibilidad del perfil se valida al enviar el formulario.
 
 **Flujo principal:**
 
 1. La productora crea y publica la convocatoria con su rol.
-2. El artista abre el detalle y pulsa la opción de postularse.
-3. Completa la nota y envía la postulación.
-4. La aplicación comprueba otra vez la fecha límite y los requisitos del perfil, y guarda la solicitud si se cumplen.
+2. El artista abre el detalle y pulsa la opción de postularse para abrir el formulario.
+3. Selecciona el rol, completa la nota y pulsa Postularse.
+4. La aplicación comprueba en el servidor la fecha límite y los requisitos del perfil, y guarda la solicitud si se cumplen.
 5. El artista consulta su postulación y la productora ve al candidato en su panel.
 
 **Postcondición:** la postulación aparece en ambas cuentas y conserva su relación con el rol y la convocatoria.
 
 **FA-01. El perfil no acredita los requisitos obligatorios del rol**
 
-1. El artista selecciona un rol o intenta enviar su postulación.
-2. El sistema compara el género del personaje con las opciones de interpretación declaradas por el artista, además de los idiomas y las habilidades obligatorios, usando los datos actuales de su perfil.
-3. Si falta alguno, informa cuáles no se acreditan y ofrece revisar el perfil. No habilita la postulación a ese rol.
-4. Un envío directo o un formulario antiguo también se rechaza en el servidor antes de guardar.
+1. El artista pulsa Postularme a este rol. El formulario se abre incluso si el perfil no cumple sus requisitos.
+2. Completa el formulario y pulsa Postularse.
+3. El servidor compara el género del personaje con las opciones de interpretación declaradas por el artista, además de los idiomas y las habilidades obligatorios, usando los datos actuales de su perfil.
+4. Si falta alguno, muestra «Tu perfil no coincide con los requisitos de este rol» e indica los requisitos pendientes. Rechaza la solicitud antes de guardar. Un envío directo o un formulario antiguo también pasa por esta validación.
+5. El artista puede revisar su perfil o volver a abrir el formulario para elegir otro rol.
 
 **Postcondición de FA-01:** no se registra una nueva postulación ni se generan notificaciones de éxito.
 
@@ -73,24 +74,24 @@ Los demás requisitos obligatorios se configuran al crear o editar cada rol, en 
 | --- | --- | --- | --- |
 | CU2-P1: postulación correcta | Convocatoria prueba PHP, Personaje Principal, Artista Uno | Una solicitud visible al artista y a la productora | Una fila en postulacion y presencia en ambos paneles |
 | CU2-P2: reenvío | Volver a enviar la misma postulación al mismo rol | Sin segunda postulación | Se conservó una única fila |
-| CU2-P3: perfil incompatible | Rol con español e inglés y canto; perfil con español y danza | Bloquear e indicar inglés y canto como faltantes | Botón deshabilitado; envío directo rechazado; sin postulaciones ni notificaciones nuevas |
+| CU2-P3: perfil incompatible | Rol con español e inglés y canto; perfil con español y danza | Abrir el formulario y rechazar solo al enviarlo, indicando los requisitos faltantes | Formulario habilitado; mensaje de incompatibilidad al enviar; sin postulaciones ni notificaciones nuevas |
 | CU2-P4: perfil compatible | Perfil con espanol; INGLES y danza, canto | Permitir la postulación ignorando diferencias de mayúsculas y tildes | Postulación confirmada y candidato visible para la productora |
 | CU2-P5: plazo vencido | Abrir el formulario y vencer después su fecha límite | Rechazar el formulario antiguo y cualquier envío directo | Mensaje de plazo terminado; sin postulaciones ni notificaciones nuevas |
 | CU2-P6: fecha límite de hoy | Enviar durante la fecha límite en Panamá | Permitir la postulación | Postulación confirmada |
 | CU2-P7: convocatoria cerrada | Cerrar una convocatoria con plazo futuro | Rechazar sin confundir cierre con vencimiento | Mensaje propio de convocatoria cerrada; reapertura posterior correcta |
 | CU2-P8: requisitos modificados | Abrir un formulario compatible y agregar después acrobacia como obligatoria | Volver a comprobar los requisitos actuales | Formulario antiguo rechazado por faltar acrobacia; sin registros nuevos |
 | CU2-P9: rol sin restricciones | Artista sin opciones de interpretación y rol con Cualquier género y listas obligatorias vacías | Conservar la posibilidad de postularse | Postulación confirmada |
-| CU2-P10: interpretación incompatible | Perfil con solo Masculino; personaje Femenino | Bloquear y explicar la incompatibilidad | Rol excluido del formulario; envío manipulado rechazado sin postulación ni notificaciones nuevas |
+| CU2-P10: interpretación incompatible | Perfil con solo Masculino; personaje Femenino | Abrir el formulario y explicar la incompatibilidad al pulsar Postularse | Rol incluido en el formulario; al enviar se muestra el rechazo, sin postulación ni notificaciones nuevas |
 | CU2-P11: varias interpretaciones | Seleccionar Femenino y Masculino, guardar y recargar | Conservar ambas opciones y permitir los roles correspondientes | Ambas casillas conservadas; postulación al personaje Femenino confirmada |
-| CU2-P12: borrar interpretación | Desmarcar todas las opciones y guardar | Borrar la selección anterior y restringir los roles que exigen una opción | Selección vacía persistida; aviso para completar el perfil; Cualquier género siguió disponible |
+| CU2-P12: borrar interpretación | Desmarcar todas las opciones y guardar | Borrar la selección anterior y rechazar al enviar a roles que exigen una opción | Selección vacía persistida; rechazo al enviar; Cualquier género siguió permitido |
 | CU2-P13: perfil modificado | Abrir una postulación Masculino y cambiar el perfil a solo Femenino en otra página | Comprobar el perfil actual al enviar | Formulario antiguo rechazado sin postulación ni notificaciones nuevas |
-| CU2-P14: interpretación No binario | Perfil con solo No binario | Permitir ese personaje y restringir los demás | Postulación No binario confirmada; personaje Masculino bloqueado |
+| CU2-P14: interpretación No binario | Perfil con solo No binario | Confirmar ese personaje y rechazar los demás al enviar | Postulación No binario confirmada; personaje Masculino rechazado al enviar |
 | CU2-P15: personaje modificado | Productora cambia un personaje Femenino a Masculino; perfil Masculino | Aplicar el requisito actual del rol | Edición guardada y postulación confirmada |
 | CU2-P16: perfil anterior | Perfil JSON anterior con una única selección Masculino | Conservar la selección y el resto del perfil | Casilla Masculino marcada; fecha de nacimiento y habilidades conservadas |
 
 Para aislar la prueba de este caso, la convocatoria no exigió materiales adicionales. El perfil y los materiales siguen perteneciendo a la misma cuenta registrada mediante PHP.
 
-Las comprobaciones de requisitos, interpretación y fechas se ejecutaron con datos ficticios en una base MySQL 8.4 aislada, Tomcat 9 y Chromium. En esta ejecución local se utilizó la alternativa Java de registro e ingreso, sin modificar la integración PHP del despliegue. Pasaron 24 pruebas unitarias y 14 comprobaciones de interfaz y persistencia de la corrección de compatibilidad. Se comprobó el guardado de varias interpretaciones, la compatibilidad de perfiles anteriores, el rechazo de envíos manipulados y formularios antiguos, la edición del personaje, la combinación con idiomas y habilidades, el plazo vencido y la fecha límite de hoy. El perfil y el detalle se presentaron a 390 píxeles sin desbordamiento ni errores JavaScript. Las pruebas unitarias están en src/test/java/stagelink/ApplicationRequirementsTest.java y se ejecutan con mvn test, utilizando un JDK compatible con Java 17 o posterior. La publicación en Railway requiere desplegar estos cambios.
+Las comprobaciones de requisitos, interpretación y fechas se ejecutaron con datos ficticios en una base MySQL 8.4 aislada, Tomcat 9 y Chromium. En esta ejecución local se utilizó la alternativa Java de registro e ingreso, sin modificar la integración PHP del despliegue. Pasaron 24 pruebas unitarias y 12 comprobaciones de interfaz y persistencia del flujo de validación al enviar. Se verificó que un único rol incompatible también permite abrir y cancelar el formulario, sin mensajes anticipados ni escrituras. Al pulsar Postularse se comprobó la solicitud POST real, el mensaje de rechazo y la ausencia de postulaciones y notificaciones nuevas. También se verificaron la corrección del perfil y el reintento exitoso, la presencia del candidato en la cuenta productora, las listas de roles sin filtrado por compatibilidad, los requisitos de idiomas y habilidades, los perfiles con varias opciones, los envíos manipulados, los reenvíos y los formularios abiertos antes de cambiar el perfil o vencer el plazo. El formulario y el mensaje se presentaron a 390 píxeles sin desbordamiento ni errores JavaScript. Las pruebas unitarias están en src/test/java/stagelink/ApplicationRequirementsTest.java y se ejecutan con mvn test, utilizando un JDK compatible con Java 17 o posterior. La publicación en Railway requiere desplegar estos cambios.
 
 ## CU3. Comprar entradas como invitado
 

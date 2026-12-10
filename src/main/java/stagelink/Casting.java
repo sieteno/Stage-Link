@@ -217,7 +217,7 @@ public final class Casting {
                     .orElseThrow(() -> new IllegalArgumentException("El rol seleccionado ya no está disponible."));
             List<String> missing = ApplicationRequirements.missing(role, applicantProfile(conn, userId, true));
             if (!missing.isEmpty()) {
-                throw new IllegalArgumentException("No puedes postularte a este rol. Tu perfil no acredita estos requisitos obligatorios: "
+                throw new IllegalArgumentException("Tu perfil no coincide con los requisitos de este rol. Revisa: "
                         + String.join("; ", missing) + ". Revisa tu perfil antes de volver a intentarlo.");
             }
             String cleanNote = bounded(note, 4000);
