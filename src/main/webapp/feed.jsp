@@ -9,6 +9,10 @@
     Set<String> types = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
     String feedError = "";
     boolean onlySaved = request.getParameter("saved") != null;
+    boolean emptySearch = "1".equals(Web.field(request,"search")) && !onlySaved;
+    for (String filter : new String[]{"query","type","compensation","role","location","companySize"}) {
+        if (!Web.field(request,filter).isBlank()) emptySearch = false;
+    }
     try (Connection conn = Database.open()) {
         entries = Catalog.list(conn,Web.userId(session));
         saved = Catalog.saved(conn,Web.userId(session));
@@ -37,6 +41,7 @@
 <div class="page-heading"><div><h1><%= onlySaved ? "Convocatorias guardadas" : "Convocatorias de audición" %></h1><p>Busca por obra, compañía, rol o ubicación.</p>
 <% if (!onlySaved) { %><p class="form-note">Las convocatorias vencidas permanecen visibles hasta siete días después de su fecha límite.</p><% } %></div>
 <a class="button secondary" id="feed-primary-action" href="<%= Web.producer(session) ? "create-audition.jsp" : Web.userId(session) > 0 ? "portfolio.jsp" : "auth.jsp" %>"><%= Web.producer(session) ? "Publicar convocatoria" : Web.userId(session) > 0 ? "Mi portafolio" : "Iniciar sesión" %></a></div>
+<% if (emptySearch && feedError.isEmpty()) { %><p class="auth-message" id="filter-message" role="status" data-type="info">No seleccionaste ningún filtro. Selecciona al menos uno o escribe qué quieres buscar.</p><% } %>
 <form class="filters" id="filter-form" role="search" action="feed.jsp" method="GET">
 <label class="field"><span class="sr-only">Buscar por obra, compañía, rol o ubicación</span><input class="input" type="search" name="query" placeholder="Obra, compañía, rol…" value="<%= Web.html(request.getParameter("query")) %>"></label>
 <label class="field"><span class="sr-only">Tipo de proyecto</span><select class="select" name="type"><option value="">Todo tipo</option>
@@ -51,7 +56,7 @@
 <label class="field"><span class="sr-only">Tamaño de la compañía</span><select class="select" name="companySize"><option value="">Toda compañía</option>
 <% for (String value : new String[]{"Independiente","Pequeña","Mediana","Grande"}) { %><option <%= value.equals(request.getParameter("companySize")) ? "selected" : "" %>><%= value %></option><% } %></select></label>
 <label class="filter-toggle"><input type="checkbox" name="saved" <%= onlySaved ? "checked" : "" %>>Solo guardadas</label>
-<button class="button ghost small" type="submit">Buscar</button></form>
+<button class="button ghost small" type="submit" name="search" value="1">Buscar</button></form>
 <div class="page-heading"><p class="results-meta" id="results-count" aria-live="polite"><%= results.size() %> <%= results.size() == 1 ? "convocatoria" : "convocatorias" %></p>
 <a class="button ghost small" id="clear-filters" href="feed.jsp">Limpiar filtros</a></div>
 <% if (!feedError.isEmpty()) { %><p class="auth-message" role="alert" data-type="error"><%= Web.html(feedError) %></p><% } %>
@@ -69,6 +74,6 @@
 <%= Web.csrfInput(session) %><input type="hidden" name="id" value="<%= item.id() %>"><input type="hidden" name="action" value="<%= isSaved ? "remove" : "save" %>"><input type="hidden" name="returnTo" value="<%= Web.html(returnTo) %>">
 <button class="text-button" type="submit" aria-pressed="<%= isSaved %>"><%= isSaved ? "Quitar de guardadas" : "Guardar convocatoria" %></button></form>
 <% } %></div></article>
-<% } if (results.isEmpty() && feedError.isEmpty()) { %><div class="empty-state card panel"><p>No se encontraron convocatorias con estos filtros.</p></div><% } %>
+<% } if (results.isEmpty() && feedError.isEmpty() && !emptySearch) { %><div class="empty-state card panel"><p>No se encontraron convocatorias con estos filtros.</p></div><% } %>
 </section></main><nav class="mobile-nav" id="mobile-nav"></nav></div></div>
 </body></html>
